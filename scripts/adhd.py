@@ -13,6 +13,11 @@ Usage:
   adhd [--root DIR] log <id> [--grep P] [--lines A-B] [--around 2] [--format concise|detailed]
   adhd [--root DIR] contract <add|list> ...
   adhd [--root DIR] check [ID] [--candidates dir1,dir2,...]
+  adhd [--root DIR] deadend --tried "..." --why "..." [--tag "..."]
+  adhd [--root DIR] lesson --text "..." [--why "..."] [--tag "..."] [--global]
+  adhd [--root DIR] recipe <save|list> ...
+  adhd [--root DIR] promote <LESSON_ID> --pattern '<re>' --glob '<glob>' --message '<hint>'
+  adhd [--root DIR] brief [--budget 600]
   adhd [--root DIR] cite <file> [--strict]
   adhd [--root DIR] migrate
   adhd audit [skills_dir] [--max-startup-tokens 350] [--prefix adhd]
@@ -35,7 +40,9 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
+import brief  # noqa: E402
 import contract  # noqa: E402
+import learning  # noqa: E402
 import log_reducer  # noqa: E402
 import memory_store  # noqa: E402
 import tamper_guard  # noqa: E402
@@ -310,6 +317,84 @@ def _cmd_check(root: Path, rest: List[str]) -> int:
     return 0 if rep["ok"] else 1
 
 
+def _cmd_deadend(root: Path, rest: List[str]) -> int:
+    p = argparse.ArgumentParser(prog="adhd deadend")
+    p.add_argument("--tried", required=True)
+    p.add_argument("--why", required=True)
+    p.add_argument("--tag", action="append", default=[])
+    ns = p.parse_args(rest)
+    item = learning.record_deadend(root / ".adhd", tried=ns.tried, why=ns.why, tags=ns.tag)
+    print(f"Logged dead end [{item['id']}]: {item['text']}")
+    return 0
+
+
+def _cmd_lesson(root: Path, rest: List[str]) -> int:
+    p = argparse.ArgumentParser(prog="adhd lesson")
+    p.add_argument("--text", required=True)
+    p.add_argument("--why", default="")
+    p.add_argument("--tag", action="append", default=[])
+    p.add_argument("--global", dest="share_global", action="store_true")
+    ns = p.parse_args(rest)
+    item = learning.record_lesson(
+        root / ".adhd",
+        text=ns.text,
+        why=ns.why,
+        tags=ns.tag,
+        share_global=ns.share_global,
+    )
+    print(f"Recorded lesson [{item['id']}]: {item['text']}")
+    return 0
+
+
+def _cmd_recipe(rest: List[str]) -> int:
+    p = argparse.ArgumentParser(prog="adhd recipe")
+    sub = p.add_subparsers(dest="action", required=True)
+    p_save = sub.add_parser("save", help="Save a reusable workflow recipe.")
+    p_save.add_argument("name")
+    p_save.add_argument("--steps", required=True)
+    p_save.add_argument("--tag", action="append", default=[])
+    sub.add_parser("list", help="List saved recipes.")
+    ns = p.parse_args(rest)
+    if ns.action == "save":
+        dest = learning.save_recipe(ns.name, ns.steps, tags=ns.tag)
+        print(f"Saved recipe: {dest}")
+        return 0
+    recipes = learning.list_recipes()
+    if not recipes:
+        print("No recipes saved yet.")
+        return 0
+    for rec in recipes:
+        print(f"- {rec['name']}: {rec['summary']}")
+    return 0
+
+
+def _cmd_promote(root: Path, rest: List[str]) -> int:
+    p = argparse.ArgumentParser(prog="adhd promote")
+    p.add_argument("lesson_id")
+    p.add_argument("--pattern", required=True)
+    p.add_argument("--glob", dest="glob_pat", default="*")
+    p.add_argument("--message", required=True)
+    ns = p.parse_args(rest)
+    rule = learning.promote_rule(
+        root / ".adhd",
+        lesson_id=ns.lesson_id,
+        pattern=ns.pattern,
+        glob_pat=ns.glob_pat,
+        message=ns.message,
+    )
+    print(f"Promoted rule [{rule['id']}] from {ns.lesson_id}: {rule['message']}")
+    return 0
+
+
+def _cmd_brief(root: Path, rest: List[str]) -> int:
+    p = argparse.ArgumentParser(prog="adhd brief")
+    p.add_argument("--budget", type=int, default=600)
+    ns = p.parse_args(rest)
+    res = brief.render_brief(root, root / ".adhd", budget=ns.budget)
+    sys.stdout.write(str(res["text"]))
+    return 0
+
+
 def _cmd_cite(rest: List[str]) -> int:
     p = argparse.ArgumentParser(prog="adhd cite")
     p.add_argument("file", nargs="?", default=".adhd/research.md")
@@ -370,6 +455,16 @@ def main(argv: Optional[List[str]] = None) -> int:
         return _cmd_contract(root, rest)
     if cmd == "check":
         return _cmd_check(root, rest)
+    if cmd == "deadend":
+        return _cmd_deadend(root, rest)
+    if cmd == "lesson":
+        return _cmd_lesson(root, rest)
+    if cmd == "recipe":
+        return _cmd_recipe(rest)
+    if cmd == "promote":
+        return _cmd_promote(root, rest)
+    if cmd == "brief":
+        return _cmd_brief(root, rest)
     if cmd == "cite":
         return _cmd_cite(rest)
     if cmd == "migrate":
