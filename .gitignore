@@ -2,6 +2,8 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .DS_Store
+.adhd/
+.superpowers/
 .occam/last_run.log
 .occam/state.json
 .occam/state.md

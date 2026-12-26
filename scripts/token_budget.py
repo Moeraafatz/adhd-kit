@@ -235,6 +235,68 @@ def audit_skills_dir(
     }
 
 
+def audit_startup_surface(
+    root: Path,
+    skills_dir: Optional[Path] = None,
+    max_total_tokens: int = 1000,
+    max_skill_tokens: int = 350,
+    max_agents_lines: int = 100,
+    prefix: Optional[str] = "adhd",
+) -> Dict[str, object]:
+    """Audit AGENTS.md line/token budget plus skill frontmatter startup tax."""
+    errors: List[str] = []
+    agents_path = root / "AGENTS.md"
+    agents_lines = 0
+    agents_tokens = 0
+    if agents_path.exists():
+        text = agents_path.read_text(encoding="utf-8", errors="replace")
+        agents_lines = len(text.splitlines())
+        agents_tokens = estimate_tokens(text)
+        if agents_lines > max_agents_lines:
+            errors.append(
+                f"AGENTS.md exceeds {max_agents_lines} lines ({agents_lines} lines)."
+            )
+
+    sdir = skills_dir if skills_dir is not None else root / "skills"
+    skills_rep = audit_skills_dir(
+        sdir,
+        max_startup_tokens=max_skill_tokens,
+        prefix=prefix,
+    )
+    skills_startup_tokens = int(skills_rep.get("total_startup_tokens", 0))
+    if not skills_rep.get("ok"):
+        err = skills_rep.get("error")
+        if err:
+            errors.append(str(err))
+        if not skills_rep.get("budget_ok", True):
+            errors.append(
+                f"Skills startup tax ({skills_startup_tokens} tok) exceeds {max_skill_tokens} tok."
+            )
+        for item in skills_rep.get("skills", []):
+            if isinstance(item, dict) and not item.get("ok"):
+                for issue in item.get("issues", []):
+                    errors.append(f"{item.get('folder', '?')}: {issue}")
+
+    total_startup_tokens = agents_tokens + skills_startup_tokens
+    if total_startup_tokens > max_total_tokens:
+        errors.append(
+            f"Combined startup surface ({total_startup_tokens} tok) exceeds {max_total_tokens} tok."
+        )
+
+    return {
+        "ok": len(errors) == 0,
+        "agents_lines": agents_lines,
+        "agents_tokens": agents_tokens,
+        "skills_startup_tokens": skills_startup_tokens,
+        "total_startup_tokens": total_startup_tokens,
+        "max_total_tokens": max_total_tokens,
+        "max_skill_tokens": max_skill_tokens,
+        "max_agents_lines": max_agents_lines,
+        "skills_report": skills_rep,
+        "errors": errors,
+    }
+
+
 def cmd_estimate(args: argparse.Namespace) -> int:
     path = Path(args.file)
     if not path.exists():
