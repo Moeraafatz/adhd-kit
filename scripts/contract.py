@@ -60,10 +60,10 @@ def detect_verifiers(root: Path) -> Dict[str, Dict[str, object]]:
 
     if has_py_tests or (root / "pytest.ini").exists() or "pytest" in pyproject_text:
         if "pytest" in pyproject_text or (root / "pytest.ini").exists():
-            verifiers["tests"] = {"cmd": [sys.executable, "-m", "pytest"], "filter_flag": "-k"}
+            verifiers["tests"] = {"cmd": [sys.executable, "-B", "-m", "pytest"], "filter_flag": "-k"}
         else:
             verifiers["tests"] = {
-                "cmd": [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"],
+                "cmd": [sys.executable, "-B", "-m", "unittest", "discover", "-s", "tests", "-v"],
                 "filter_flag": None,
             }
 
