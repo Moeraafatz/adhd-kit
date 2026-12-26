@@ -9,6 +9,8 @@ Usage:
   adhd [--root DIR] supersede <OLD_ID> --by <NEW_ID>
   adhd [--root DIR] stale
   adhd [--root DIR] recall "<query>" [--limit 8] [--tag "..."] [--format concise|detailed]
+  adhd [--root DIR] run [--format concise|detailed] [--max-lines 80] -- <cmd...>
+  adhd [--root DIR] log <id> [--grep P] [--lines A-B] [--around 2] [--format concise|detailed]
   adhd [--root DIR] cite <file> [--strict]
   adhd [--root DIR] migrate
   adhd audit [skills_dir] [--max-startup-tokens 350] [--prefix adhd]
@@ -31,6 +33,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
+import log_reducer  # noqa: E402
 import memory_store  # noqa: E402
 import token_budget  # noqa: E402
 
@@ -194,6 +197,60 @@ def _cmd_recall(root: Path, rest: List[str]) -> int:
     return 0
 
 
+def _cmd_run(root: Path, rest: List[str]) -> int:
+    p = argparse.ArgumentParser(prog="adhd run")
+    p.add_argument("--format", dest="fmt", choices=("concise", "detailed"), default="concise")
+    p.add_argument("--max-lines", type=int, default=80)
+    p.add_argument("--timeout", type=int, default=300)
+    p.add_argument("cmd", nargs=argparse.REMAINDER)
+    ns = p.parse_args(rest)
+    cmd = list(ns.cmd)
+    if cmd and cmd[0] == "--":
+        cmd = cmd[1:]
+    if not cmd:
+        p.error("Provide a command to run (e.g., adhd run -- pytest).")
+    res = log_reducer.run_tracked(
+        root / ".adhd",
+        cmd,
+        fmt=ns.fmt,
+        max_lines=ns.max_lines,
+        timeout=ns.timeout,
+        cwd=root,
+    )
+    sys.stdout.write(str(res["text"]))
+    return int(res["exit_code"])
+
+
+def _cmd_log(root: Path, rest: List[str]) -> int:
+    p = argparse.ArgumentParser(prog="adhd log")
+    p.add_argument("log_id")
+    p.add_argument("--grep", default=None)
+    p.add_argument("--lines", default=None, help="1-indexed A-B line range.")
+    p.add_argument("--around", type=int, default=2)
+    p.add_argument("--max-lines", type=int, default=60)
+    p.add_argument("--format", dest="fmt", choices=("concise", "detailed"), default="concise")
+    ns = p.parse_args(rest)
+    line_range = None
+    if ns.lines:
+        if "-" in ns.lines:
+            a_s, b_s = ns.lines.split("-", 1)
+            line_range = (int(a_s), int(b_s))
+        else:
+            v = int(ns.lines)
+            line_range = (v, v)
+    out = log_reducer.query_log(
+        root / ".adhd",
+        ns.log_id,
+        grep=ns.grep,
+        lines=line_range,
+        around=ns.around,
+        fmt=ns.fmt,
+        max_lines=ns.max_lines,
+    )
+    sys.stdout.write(out)
+    return 0
+
+
 def _cmd_cite(rest: List[str]) -> int:
     p = argparse.ArgumentParser(prog="adhd cite")
     p.add_argument("file", nargs="?", default=".adhd/research.md")
@@ -246,6 +303,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         return _cmd_stale(root, rest)
     if cmd == "recall":
         return _cmd_recall(root, rest)
+    if cmd == "run":
+        return _cmd_run(root, rest)
+    if cmd == "log":
+        return _cmd_log(root, rest)
     if cmd == "cite":
         return _cmd_cite(rest)
     if cmd == "migrate":
