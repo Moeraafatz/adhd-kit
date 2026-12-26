@@ -1,0 +1,8 @@
+---
+description: Socratic scoping into a 1-page decision spec and testable ADHD-kit contract items before coding ambiguous features.
+globs:
+alwaysApply: false
+---
+
+# ADHD Brainstorm
+Ask 3–5 surgical questions in one batch, surface requirement contradictions, lock `.adhd/decision-spec.md`, initialize `.adhd/` with `adhd init`, and add testable items with `adhd contract add`.

@@ -19,6 +19,7 @@ Usage:
   adhd [--root DIR] recipe <save|list> ...
   adhd [--root DIR] promote <LESSON_ID> --pattern '<re>' --glob '<glob>' --message '<hint>'
   adhd [--root DIR] brief [--budget 600]
+  adhd hook [--host claude|antigravity] <Event | install | remove>
   adhd [--root DIR] cite <file> [--strict]
   adhd [--root DIR] migrate
   adhd audit [skills_dir] [--max-startup-tokens 350] [--prefix adhd]
@@ -43,6 +44,7 @@ if str(SCRIPT_DIR) not in sys.path:
 
 import brief  # noqa: E402
 import contract  # noqa: E402
+import hooks  # noqa: E402
 import learning  # noqa: E402
 import log_reducer  # noqa: E402
 import memory_store  # noqa: E402
@@ -412,6 +414,40 @@ def _cmd_brief(root: Path, rest: List[str]) -> int:
     return 0
 
 
+def _cmd_hook(rest: List[str]) -> int:
+    if rest and rest[0] in {"install", "remove"}:
+        action = rest[0]
+        p = argparse.ArgumentParser(prog=f"adhd hook {action}")
+        p.add_argument("--host", required=True, choices=("claude", "antigravity"))
+        p.add_argument("--config", required=True)
+        p.add_argument("--bin", dest="adhd_bin", default=str(SCRIPT_DIR / "adhd.py"))
+        ns = p.parse_args(rest[1:])
+        cfg = Path(ns.config)
+        if action == "install":
+            if ns.host == "claude":
+                hooks.merge_claude_hooks(cfg, Path(ns.adhd_bin))
+            else:
+                hooks.merge_antigravity_hooks(cfg, Path(ns.adhd_bin))
+        else:
+            if ns.host == "claude":
+                hooks.remove_claude_hooks(cfg)
+            else:
+                hooks.remove_antigravity_hooks(cfg)
+        return 0
+
+    p = argparse.ArgumentParser(prog="adhd hook")
+    p.add_argument("--host", choices=("claude", "antigravity"), default=None)
+    p.add_argument("event")
+    ns = p.parse_args(rest)
+    payload_raw = sys.stdin.read()
+    rc, out = hooks.handle_hook_event(
+        ns.event, payload_raw, host=ns.host, adhd_bin=SCRIPT_DIR / "adhd.py"
+    )
+    if out:
+        sys.stdout.write(out + "\n")
+    return rc
+
+
 def _cmd_cite(rest: List[str]) -> int:
     p = argparse.ArgumentParser(prog="adhd cite")
     p.add_argument("file", nargs="?", default=".adhd/research.md")
@@ -484,6 +520,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return _cmd_promote(root, rest)
     if cmd == "brief":
         return _cmd_brief(root, rest)
+    if cmd == "hook":
+        return _cmd_hook(rest)
     if cmd == "cite":
         return _cmd_cite(rest)
     if cmd == "migrate":

@@ -1,0 +1,453 @@
+#!/usr/bin/env python3
+"""Dual-host lifecycle hooks (Claude Code & Antigravity) and non-destructive config mergers.
+
+Dormancy guarantee: every event walks up from `cwd` / `workspacePaths[0]` for `.adhd/`.
+If absent, exits 0 immediately (`{}` for Antigravity, empty stdout for Claude Code)
+without creating files or blocking unrelated workspaces.
+
+Stdlib-only (Python 3.9+).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+import brief  # noqa: E402
+import contract  # noqa: E402
+import log_reducer  # noqa: E402
+import memory_store  # noqa: E402
+import tamper_guard  # noqa: E402
+
+COMPOUND_SHELL_RE = re.compile(r"[|;&><`]|&&|\|\||\$\(")
+ALREADY_WRAPPED_RE = re.compile(r"\badhd(?:\.py)?\s+run\b")
+
+TEST_BUILD_PREFIX_RE = re.compile(
+    r"^\s*(?:"
+    r"pytest\b|"
+    r"python3?\s+-m\s+(?:pytest|unittest)\b|"
+    r"(?:npm|pnpm|yarn)\s+(?:test|run\s+(?:test|lint|build|typecheck))\b|"
+    r"npx\s+(?:tsc|eslint|vitest|jest)\b|"
+    r"(?:tsc|eslint|ruff|mypy|vitest|jest)\b|"
+    r"go\s+test\b|"
+    r"cargo\s+(?:test|check|clippy)\b|"
+    r"swift\s+test\b"
+    r")"
+)
+
+TEST_RUNNER_ANYWHERE_RE = re.compile(
+    r"\b(?:pytest|unittest|npm\s+test|pnpm\s+test|cargo\s+test|go\s+test|swift\s+test|vitest|jest|eslint|ruff|mypy|tsc)\b"
+)
+
+
+def is_rewritable_test_command(cmd: str) -> bool:
+    """Return True only for single, unwrapped test/build commands safe to wrap with `adhd run`."""
+    stripped = cmd.strip()
+    if not stripped:
+        return False
+    if ALREADY_WRAPPED_RE.search(stripped):
+        return False
+    if COMPOUND_SHELL_RE.search(stripped):
+        return False
+    # Skip leading env assignments (e.g. `FOO=1 pytest`) to avoid breaking shell env syntax
+    if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", stripped):
+        return False
+    return bool(TEST_BUILD_PREFIX_RE.match(stripped))
+
+
+def _detect_host(payload: Dict[str, object], explicit_host: Optional[str]) -> str:
+    if explicit_host in {"claude", "antigravity"}:
+        return explicit_host
+    if "workspacePaths" in payload or "hookEventName" in payload or "toolCall" in payload:
+        return "antigravity"
+    return "claude"
+
+
+def _empty_for(host: str) -> Tuple[int, str]:
+    return (0, "{}") if host == "antigravity" else (0, "")
+
+
+def _resolve_workspace_root(payload: Dict[str, object]) -> Optional[Path]:
+    candidates: List[Path] = []
+    cwd_val = payload.get("cwd")
+    if isinstance(cwd_val, str) and cwd_val.strip():
+        candidates.append(Path(cwd_val))
+    ws_paths = payload.get("workspacePaths")
+    if isinstance(ws_paths, list):
+        for p in ws_paths:
+            if isinstance(p, str) and p.strip():
+                candidates.append(Path(p))
+    for start in candidates:
+        found = memory_store.find_adhd_root(start)
+        if found is not None:
+            return found
+    return None
+
+
+def _default_adhd_bin(root: Path, adhd_bin: Optional[Path]) -> Path:
+    if adhd_bin is not None:
+        return adhd_bin
+    proj = root / ".adhd" / "bin" / "adhd.py"
+    if proj.exists():
+        return proj
+    return SCRIPT_DIR / "adhd.py"
+
+
+def _has_open_failure_or_failing_contract(adhd_dir: Path) -> bool:
+    items = contract.load_contract(adhd_dir)
+    if any(not bool(i.get("passes")) for i in items):
+        return True
+    return len(log_reducer.list_open_failures(adhd_dir)) > 0
+
+
+def _pending_notices_path(adhd_dir: Path) -> Path:
+    return adhd_dir / ".pending_notices.json"
+
+
+def _queue_pending_notices(adhd_dir: Path, notices: List[str]) -> None:
+    if not notices:
+        return
+    p = _pending_notices_path(adhd_dir)
+    existing: List[str] = []
+    if p.exists():
+        try:
+            loaded = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(loaded, list):
+                existing = [str(x) for x in loaded]
+        except json.JSONDecodeError:
+            pass
+    merged = list(dict.fromkeys([*existing, *notices]))
+    p.write_text(json.dumps(merged, indent=2) + "\n", encoding="utf-8")
+
+
+def _flush_pending_notices(adhd_dir: Path) -> List[str]:
+    p = _pending_notices_path(adhd_dir)
+    if not p.exists():
+        return []
+    try:
+        loaded = json.loads(p.read_text(encoding="utf-8"))
+        notices = [str(x) for x in loaded] if isinstance(loaded, list) else []
+    except json.JSONDecodeError:
+        notices = []
+    try:
+        p.unlink()
+    except OSError:
+        pass
+    return notices
+
+
+def _extract_edited_path(payload: Dict[str, object], host: str) -> Optional[str]:
+    if host == "antigravity":
+        tc = payload.get("toolCall")
+        args = tc.get("args", {}) if isinstance(tc, dict) else {}
+        if isinstance(args, dict):
+            for key in ("Path", "path", "TargetFile", "file_path"):
+                if isinstance(args.get(key), str) and args[key]:
+                    return str(args[key])
+    else:
+        ti = payload.get("tool_input")
+        if isinstance(ti, dict):
+            for key in ("file_path", "path", "Path"):
+                if isinstance(ti.get(key), str) and ti[key]:
+                    return str(ti[key])
+    return None
+
+
+def _rel_to_root(root: Path, raw_path: str) -> str:
+    p = Path(raw_path)
+    if p.is_absolute():
+        try:
+            return str(p.resolve().relative_to(root.resolve())).replace("\\", "/")
+        except ValueError:
+            return raw_path.replace("\\", "/")
+    return raw_path.replace("\\", "/").lstrip("./")
+
+
+def handle_hook_event(
+    event: str,
+    payload_raw: str,
+    *,
+    host: Optional[str] = None,
+    adhd_bin: Optional[Path] = None,
+) -> Tuple[int, str]:
+    """Process one hook event payload; fails open on malformed input and stays dormant without `.adhd/`."""
+    fallback_host = host if host in {"claude", "antigravity"} else "claude"
+    if not payload_raw or not payload_raw.strip():
+        return _empty_for(fallback_host)
+    try:
+        payload = json.loads(payload_raw)
+    except json.JSONDecodeError:
+        return _empty_for(fallback_host)
+    if not isinstance(payload, dict):
+        return _empty_for(fallback_host)
+
+    resolved_host = _detect_host(payload, host)
+    root = _resolve_workspace_root(payload)
+    if root is None:
+        return _empty_for(resolved_host)
+
+    adhd_dir = root / ".adhd"
+    bin_path = _default_adhd_bin(root, adhd_bin)
+
+    if event == "SessionStart":
+        brief_res = brief.render_brief(root, adhd_dir)
+        brief_text = str(brief_res["text"])
+        if resolved_host == "antigravity":
+            return 0, json.dumps(
+                {"injectSteps": [{"systemMessage": {"systemMessage": brief_text}}]}
+            )
+        return 0, json.dumps(
+            {
+                "hookSpecificOutput": {
+                    "hookEventName": "SessionStart",
+                    "additionalContext": brief_text,
+                }
+            }
+        )
+
+    if event == "PreToolUse":
+        if resolved_host == "antigravity":
+            tc = payload.get("toolCall")
+            name = str(tc.get("name", "")) if isinstance(tc, dict) else ""
+            args = tc.get("args", {}) if isinstance(tc, dict) else {}
+            cmd = str(args.get("CommandLine", "")) if isinstance(args, dict) else ""
+            if name == "run_command" and is_rewritable_test_command(cmd):
+                wrapped = f'python3 "{bin_path}" run -- {cmd.strip()}'
+                return 0, json.dumps({"decision": "allow", "overwrite": {"CommandLine": wrapped}})
+            return 0, "{}"
+
+        # Claude Code PreToolUse
+        tool_name = str(payload.get("tool_name", ""))
+        ti = payload.get("tool_input")
+        cmd = str(ti.get("command", "")) if isinstance(ti, dict) else ""
+        if tool_name == "Bash" and cmd:
+            if is_rewritable_test_command(cmd):
+                wrapped = f'python3 "{bin_path}" run -- {cmd.strip()}'
+                return 0, json.dumps(
+                    {
+                        "hookSpecificOutput": {
+                            "hookEventName": "PreToolUse",
+                            "permissionDecision": "allow",
+                            "updatedInput": {"command": wrapped},
+                        }
+                    }
+                )
+            if not ALREADY_WRAPPED_RE.search(cmd) and TEST_RUNNER_ANYWHERE_RE.search(cmd):
+                return 0, json.dumps(
+                    {
+                        "hookSpecificOutput": {
+                            "hookEventName": "PreToolUse",
+                            "additionalContext": (
+                                "Tip: wrap single test/build runs with `adhd run -- <cmd>` "
+                                "to keep raw logs on disk and preserve error anchors."
+                            ),
+                        }
+                    }
+                )
+        return 0, ""
+
+    if event == "PostToolUse":
+        edited = _extract_edited_path(payload, resolved_host)
+        if edited and _has_open_failure_or_failing_contract(adhd_dir):
+            rel = _rel_to_root(root, edited)
+            if tamper_guard.is_test_path(rel):
+                findings = tamper_guard.inspect_test_tamper(root, rel, adhd_dir=adhd_dir)
+                if findings:
+                    if resolved_host == "antigravity":
+                        _queue_pending_notices(adhd_dir, findings)
+                        return 0, "{}"
+                    return 0, json.dumps(
+                        {
+                            "hookSpecificOutput": {
+                                "hookEventName": "PostToolUse",
+                                "additionalContext": "[ADHD TAMPER WARNING] " + "; ".join(findings),
+                            }
+                        }
+                    )
+        return _empty_for(resolved_host)
+
+    if event == "PreInvocation" and resolved_host == "antigravity":
+        notices = _flush_pending_notices(adhd_dir)
+        if notices:
+            msg = "[ADHD TAMPER WARNING] " + "; ".join(notices)
+            return 0, json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": msg}}]})
+        return 0, "{}"
+
+    if event == "PreCompact":
+        active_items, _ = memory_store.load_effective_items(adhd_dir)
+        c_items = contract.load_contract(adhd_dir)
+        snap = {
+            "active_memory_items": len(active_items),
+            "contract_passed": sum(1 for i in c_items if i.get("passes")),
+            "contract_total": len(c_items),
+            "open_failures": len(log_reducer.list_open_failures(adhd_dir)),
+        }
+        (adhd_dir / ".precompact_snapshot.json").write_text(
+            json.dumps(snap, indent=2) + "\n", encoding="utf-8"
+        )
+        msg = (
+            "[ADHD PreCompact] State snapshot saved "
+            f"(memory={snap['active_memory_items']}, contract={snap['contract_passed']}/{snap['contract_total']}). "
+            "Run `adhd remember` for any unsaved decisions or facts."
+        )
+        if resolved_host == "antigravity":
+            return 0, json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": msg}}]})
+        return 0, json.dumps({"systemMessage": msg})
+
+    if event == "Stop":
+        reason = "Tracked files changed since last check. Run `adhd check` before finishing."
+        if resolved_host == "antigravity":
+            if bool(payload.get("continuationActive")):
+                return 0, "{}"
+            term = str(payload.get("terminationReason", "NO_TOOL_CALL"))
+            if term != "NO_TOOL_CALL":
+                return 0, "{}"
+            changed, _ = contract.has_changes_since_check(root, adhd_dir)
+            if changed:
+                return 0, json.dumps({"decision": "continue", "reason": reason})
+            return 0, "{}"
+
+        if bool(payload.get("stop_hook_active")):
+            return 0, ""
+        changed, _ = contract.has_changes_since_check(root, adhd_dir)
+        if changed:
+            return 0, json.dumps({"decision": "block", "reason": reason})
+        return 0, ""
+
+    return _empty_for(resolved_host)
+
+
+def _is_adhd_hook_entry(entry: object) -> bool:
+    if not isinstance(entry, dict):
+        return False
+    hook_list = entry.get("hooks")
+    if isinstance(hook_list, list):
+        for h in hook_list:
+            if isinstance(h, dict):
+                cmd = str(h.get("command", ""))
+                if "adhd.py" in cmd and " hook " in cmd:
+                    return True
+    return False
+
+
+def _read_json_dict(path: Path) -> Dict[str, object]:
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except json.JSONDecodeError:
+        return {}
+
+
+def merge_claude_hooks(settings_path: Path, adhd_bin: Path) -> None:
+    """Idempotently merge ADHD-kit hooks into Claude Code settings.json, preserving user config."""
+    data = _read_json_dict(settings_path)
+    hooks_obj = data.get("hooks")
+    if not isinstance(hooks_obj, dict):
+        hooks_obj = {}
+    data["hooks"] = hooks_obj
+
+    bin_str = str(adhd_bin)
+    desired = {
+        "SessionStart": [
+            {"hooks": [{"type": "command", "command": f'python3 "{bin_str}" hook --host claude SessionStart'}]}
+        ],
+        "PreToolUse": [
+            {
+                "matcher": "Bash",
+                "hooks": [{"type": "command", "command": f'python3 "{bin_str}" hook --host claude PreToolUse'}],
+            }
+        ],
+        "PostToolUse": [
+            {
+                "matcher": "Edit|Write",
+                "hooks": [{"type": "command", "command": f'python3 "{bin_str}" hook --host claude PostToolUse'}],
+            }
+        ],
+        "PreCompact": [
+            {"hooks": [{"type": "command", "command": f'python3 "{bin_str}" hook --host claude PreCompact'}]}
+        ],
+        "Stop": [
+            {"hooks": [{"type": "command", "command": f'python3 "{bin_str}" hook --host claude Stop'}]}
+        ],
+    }
+
+    for event, adhd_entries in desired.items():
+        existing = hooks_obj.get(event)
+        preserved = [e for e in existing if not _is_adhd_hook_entry(e)] if isinstance(existing, list) else []
+        hooks_obj[event] = [*preserved, *adhd_entries]
+
+    settings_path.parent.mkdir(parents=True, exist_ok=True)
+    settings_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def remove_claude_hooks(settings_path: Path) -> None:
+    """Remove only ADHD-kit hook entries from Claude Code settings.json."""
+    if not settings_path.exists():
+        return
+    data = _read_json_dict(settings_path)
+    hooks_obj = data.get("hooks")
+    if not isinstance(hooks_obj, dict):
+        return
+    for event in list(hooks_obj.keys()):
+        entries = hooks_obj.get(event)
+        if isinstance(entries, list):
+            kept = [e for e in entries if not _is_adhd_hook_entry(e)]
+            if kept:
+                hooks_obj[event] = kept
+            else:
+                del hooks_obj[event]
+    settings_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def merge_antigravity_hooks(hooks_path: Path, adhd_bin: Path) -> None:
+    """Idempotently merge top-level `"adhd-kit"` entry into Antigravity hooks.json."""
+    data = _read_json_dict(hooks_path)
+    bin_str = str(adhd_bin)
+    data["adhd-kit"] = {
+        "SessionStart": [
+            {"type": "command", "command": f'python3 "{bin_str}" hook --host antigravity SessionStart'}
+        ],
+        "PreToolUse": [
+            {
+                "matcher": "run_command",
+                "hooks": [
+                    {"type": "command", "command": f'python3 "{bin_str}" hook --host antigravity PreToolUse'}
+                ],
+            }
+        ],
+        "PostToolUse": [
+            {
+                "matcher": "edit_file|write_file",
+                "hooks": [
+                    {"type": "command", "command": f'python3 "{bin_str}" hook --host antigravity PostToolUse'}
+                ],
+            }
+        ],
+        "PreInvocation": [
+            {"type": "command", "command": f'python3 "{bin_str}" hook --host antigravity PreInvocation'}
+        ],
+        "Stop": [
+            {"type": "command", "command": f'python3 "{bin_str}" hook --host antigravity Stop'}
+        ],
+    }
+    hooks_path.parent.mkdir(parents=True, exist_ok=True)
+    hooks_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def remove_antigravity_hooks(hooks_path: Path) -> None:
+    """Remove `"adhd-kit"` entry from Antigravity hooks.json while preserving sibling hooks."""
+    if not hooks_path.exists():
+        return
+    data = _read_json_dict(hooks_path)
+    if "adhd-kit" in data:
+        del data["adhd-kit"]
+        hooks_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")

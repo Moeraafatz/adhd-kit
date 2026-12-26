@@ -1,16 +1,33 @@
-# Occam-Kit — Universal Agent Operating Rules
+# ADHD-kit — Agent Map
 
-Follow **Occam's Razor** for every engineering task: minimal complexity, verified primary evidence, smallest context window, cheapest capable model tier.
+> *The coping system for forgetful AI agents.*
 
-## Mandatory Tier 0 Commands (Zero LLM Tokens)
-Run these local stdlib scripts (`python3 scripts/occam.py` or `.occam/scripts/occam.py`) instead of burning context tokens:
-- **Map codebase before reading files:** `python3 scripts/occam.py map --max-tokens 1800 --stats`
-- **Wrap noisy tests/builds:** `python3 scripts/occam.py run -- <cmd>` (keeps errors + summary, saves full raw log to `.occam/last_run.log`)
-- **Persist state & avoid loops:** `python3 scripts/occam.py ledger <init|decide|step|deadend|checkpoint|handoff>`
-- **Verify research citations:** `python3 scripts/occam.py cite .occam/research.md`
+Use this file as a map, not a manual. Load `skills/adhd*/SKILL.md` only when a phase triggers.
 
-## Core Execution Protocol
-1. **Brainstorm first** on new projects or ambiguous tasks (`occam-brainstorm`): ask 3–5 high-leverage questions in one batch, expose contradictions, lock a <400-word `.occam/decision-spec.md`.
-2. **Verify load-bearing claims** (`occam-research-gate`): prefer primary sources (T1: official docs, source code, peer-reviewed papers, local benchmarks). Never mark a claim `Verified` from secondary blogs or memory alone.
-3. **Route to minimum capability** (`occam-frugal-router`): `T0` local scripts -> `T1` small/fast model (search, boilerplate, mechanical edits) -> `T2` standard model (locked-spec code) -> `T3` frontier model (ONLY architecture tradeoffs, security audit, or bugs after 2 logged dead ends).
-4. **Prevent context poisoning:** Read targeted line ranges, never paste full raw logs, record failed attempts with `ledger deadend`, and resume long tasks from `ledger handoff`.
+## Six Core Commands (`python3 .adhd/bin/adhd.py` or `scripts/adhd.py`)
+
+1. `adhd brief` — deterministic 7-section state brief (constraints, contract, failures, goal at tail).
+2. `adhd map --focus <file1,file2> --budget 1800` — task-seeded PageRank repo map (query before reading).
+3. `adhd run -- <cmd>` / `adhd log <id> --grep <P>` — save raw logs on disk, return anchor-preserving summary.
+4. `adhd check [ID]` — run verifiers + promoted rules; **only `adhd check` sets `passes: true`**.
+5. `adhd remember` / `adhd recall "<query>"` / `adhd supersede` — append-only memory with BM25 search and staleness checks.
+6. `adhd deadend` / `adhd lesson` / `adhd promote` — turn failures into lessons and automated check rules.
+
+## Execution Loop
+
+1. Start from `adhd brief` (auto-injected by hooks in initialized repos).
+2. Pick the next failing contract item (`adhd contract list`); match effort (`low`: direct, no extended thinking; `high`: think at decision points). Look up facts instead of guessing.
+3. Map with `adhd map --focus ...`, edit minimal diffs, verify with `adhd check <ID>`.
+4. Log failed approaches with `adhd deadend` and reusable rules with `adhd promote`.
+
+## Where Deeper Docs Live
+
+- `skills/adhd/SKILL.md` — full loop, effort routing, rubric reviewer protocol.
+- `skills/adhd-brainstorm/SKILL.md` — Socratic scoping into contract items.
+- `skills/adhd-research/SKILL.md` — primary-source verification (`T1`/`T2`/`T3`) + `adhd cite`.
+- `skills/adhd-code/SKILL.md` — code-pack verifiers, tamper guard, ranked maps.
+- `docs/superpowers/specs/2026-12-26-adhd-kit-design.md` — architecture and honesty boundary.
+
+## Honesty Boundary
+
+ADHD-kit cannot delete messages already inside the host agent's transcript. It controls what enters context (reduced logs, ranked maps, recall), session-start/compaction briefs, hook guards, and what counts as verified done (`adhd check`).

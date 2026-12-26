@@ -363,7 +363,7 @@ def cmd_audit_skills(args: argparse.Namespace) -> int:
         if "error" in report:
             print(f"FAIL: {report['error']}", file=sys.stderr)
             return 1
-        print("Occam-Kit Skill Audit (agentskills.io compliance + startup tax)")
+        print("ADHD-kit Skill Audit (agentskills.io compliance + startup tax)")
         print("-" * 68)
         for item in report["skills"]:
             status = "PASS" if item["ok"] else "FAIL"

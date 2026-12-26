@@ -1,7 +1,6 @@
-# GitHub Copilot Instructions — Occam-Kit
+# GitHub Copilot Instructions — ADHD-kit (Advisory)
 
-Apply Occam's Razor to every coding task:
-1. **Use Tier 0 scripts first** (`python3 .occam/scripts/occam.py map`, `run`, `ledger`, `cite`) to minimize context bloat and avoid reading whole repos or raw passing test logs.
-2. **Clarify before coding** on ambiguous requests: ask 3–5 decision-forcing questions, highlight contradictions, and lock a <400-word spec.
-3. **Verify primary sources** (official docs, source code, papers, local checks) before asserting API signatures, versions, or performance claims.
-4. **Minimize diffs and retries:** Record failed fixes in `.occam/state.md` via `ledger deadend` so you never repeat broken hypotheses.
+1. Orient from `python3 .adhd/bin/adhd.py brief` and query memory with `adhd recall "<query>"`.
+2. Map relevant files via `python3 .adhd/bin/adhd.py map --focus <files> --budget 1800` before reading full files.
+3. Wrap test/build commands in `python3 .adhd/bin/adhd.py run -- <cmd>` and inspect saved logs with `adhd log <id>`.
+4. Verify with `python3 .adhd/bin/adhd.py check` before reporting done; log dead ends with `adhd deadend`.

@@ -1,0 +1,8 @@
+---
+description: Primary-source verification gate enforcing T1/T2/T3 tiers and calibrated verified/inferred/unknown claims.
+globs:
+alwaysApply: false
+---
+
+# ADHD Research Gate
+Never mark T3 blog/memory claims Verified. Verify load-bearing claims with `adhd cite .adhd/research.md --strict` and store verified facts with `adhd remember --kind fact --confidence verified --source <url_or_path>`.

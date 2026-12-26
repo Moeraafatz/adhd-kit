@@ -1,0 +1,12 @@
+---
+description: Core ADHD-kit loop (advisory for Cursor): brief, ranked map, anchor-preserving runs, contract check, and append-only memory.
+globs:
+alwaysApply: true
+---
+
+# ADHD-kit Core Discipline (Advisory)
+1. Start sessions with `python3 .adhd/bin/adhd.py brief` (or `scripts/adhd.py brief`).
+2. Map before reading: `python3 .adhd/bin/adhd.py map --focus <files> --budget 1800`.
+3. Wrap noisy test/build runs: `python3 .adhd/bin/adhd.py run -- <cmd>` and inspect via `adhd log <id>`.
+4. Done means verified: run `python3 .adhd/bin/adhd.py check` before finishing; never weaken failing tests.
+5. Record decisions with `adhd remember`, dead ends with `adhd deadend`, and repeated mistake guards with `adhd promote`.

@@ -1,0 +1,8 @@
+---
+description: Code-pack rules: task-seeded PageRank repo maps, anchor-preserving logs, auto-detected verifiers, and anti-test-tampering.
+globs:
+alwaysApply: false
+---
+
+# ADHD Code Pack
+Use `adhd map --focus <files>` to find relevant symbols, `adhd run -- <cmd>` to preserve error anchors while compressing passing noise, and `adhd check` to prove contract items pass. Never delete assertions or add skips to satisfy failing checks.
