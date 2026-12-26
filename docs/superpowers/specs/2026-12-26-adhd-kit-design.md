@@ -42,7 +42,7 @@ The owner wants one harness for **code, writing, and visuals**. For code specifi
 
 - Python 3.9+ **standard library only** for the core and all packs. Optional extras (e.g. a browser for screenshots) are detected, never required.
 - All state is plain files under `.adhd/` (project) and `~/.adhd/` (global library). Human-readable, diffable, git-friendly.
-- Primary targets: **Claude Code** and **Antigravity** (both installed on owner's machine). Others get the skills + rules fallback.
+- Primary targets: **Claude Code**, **Antigravity**, and **OpenAI Codex CLI** (native hooks). Cursor, Gemini CLI, and Copilot get the skills + rules fallback.
 - Offline. No network calls in the core.
 - MIT license carries over.
 
@@ -166,10 +166,10 @@ Default budget ~600 tokens; pinned items exceed the budget rather than being dro
 
 ### 6.7 Hooks (A10, I3, I8)
 
-Shipped as config snippets + one command `adhd hook [--host claude|antigravity] <event>` (auto-detecting host from stdin JSON keys if `--host` is omitted).
+Shipped as config snippets + one command `adhd hook [--host claude|antigravity|codex] <event>` (auto-detecting host from stdin JSON keys if `--host` is omitted).
 
-- **Dormancy rule (Owner Decision):** On every event, `adhd hook` walks up from `cwd` / `workspacePaths[0]` looking for `.adhd/`. If `.adhd/` is absent, it exits `0` immediately (emitting `{}` for Antigravity, empty stdout for Claude Code). Global hook installs never create files or block `Stop` in uninitialized folders.
-- **Non-destructive config merge:** `install.sh` merges an `"adhd-kit"` hook group into `.agents/hooks.json` or `~/.gemini/config/hooks.json` (Antigravity) and tagged command entries into `.claude/settings.json` or `~/.claude/settings.json` (Claude Code), removing only its own entries on `--uninstall`.
+- **Dormancy rule (Owner Decision):** On every event, `adhd hook` walks up from `cwd` / `workspacePaths[0]` looking for `.adhd/`. If `.adhd/` is absent, it exits `0` immediately (emitting `{}` for Antigravity/Codex, empty stdout for Claude Code). Global hook installs never create files or block `Stop` in uninitialized folders.
+- **Non-destructive config merge:** `install.sh` merges an `"adhd-kit"` hook group into `.agents/hooks.json` or `~/.gemini/config/hooks.json` (Antigravity), tagged command entries into `.claude/settings.json` or `~/.claude/settings.json` (Claude Code), and tagged command entries into `.codex/hooks.json` or `$CODEX_HOME/hooks.json` / `~/.codex/hooks.json` (Codex CLI), removing only its own entries on `--uninstall`. Codex requires one-time review/trust via `/hooks` before non-managed hooks run.
 
 **Claude Code mappings:**
 
@@ -191,7 +191,17 @@ Shipped as config snippets + one command `adhd hook [--host claude|antigravity] 
 | `PreInvocation` | N/A | Flushes `.adhd/.pending_notices.json` once via `injectSteps` (`systemMessage`) and clears the file; otherwise `{}` (fast path, debounced). Note: Antigravity has no `PreCompact` event. |
 | `Stop` | N/A | When `continuationActive` is false, `terminationReason == "NO_TOOL_CALL"`, and tracked files changed since last `adhd check`, emits `{"decision":"continue","reason":"Run \`adhd check\` before finishing."}`; otherwise `{}`. |
 
-Hosts without hooks (Codex, Cursor, Gemini CLI, Copilot): the same rules appear in the skill, clearly marked as advisory.
+**OpenAI Codex CLI mappings** (canonical hook payloads, `hooks.json` at `.codex/hooks.json` or `$CODEX_HOME/hooks.json`):
+
+| Event | Matcher | Action |
+| :--- | :--- | :--- |
+| `SessionStart` | omitted (all sources) | Returns `hookSpecificOutput.additionalContext` with `adhd brief`. |
+| `PreToolUse` | `^Bash$` | Rewrites single unwrapped test/build commands via `hookSpecificOutput.permissionDecision="allow"` + `updatedInput.command`; otherwise returns `hookSpecificOutput.additionalContext` hint (never `updatedInput` without `allow`). |
+| `PostToolUse` | `^apply_patch$` | Extracts patched paths from `tool_input.command` (`*** Update/Add/Delete File:`, `*** Move to:`) and runs test-tamper guard on test paths; warns via `hookSpecificOutput.additionalContext`. |
+| `PreCompact` | omitted (manual/auto) | Snapshots contract/memory status and returns `systemMessage` reminder. |
+| `Stop` | omitted | If `stop_hook_active` is false and tracked files changed since last `adhd check`, returns `{"decision":"block","reason":"Run \`adhd check\` before finishing."}`; otherwise `{}`. |
+
+Hosts without hooks (Cursor, Gemini CLI, Copilot): the same rules appear in the skill, clearly marked as advisory.
 
 ### 6.8 Skills and instruction surface (I3, A3)
 
@@ -247,7 +257,7 @@ Two layers.
 - Rename repo/package to `adhd-kit`; dual binary resolution: `.adhd/bin/adhd.py` for project installs and `~/.adhd/bin/adhd.py` for global installs (hooks invoke whichever is installed), plus optional shell shim.
 - `adhd migrate` imports `.occam/state.json` → memory items (goal, constraints, decisions, dead ends) and steps → contract items (with `verify: []` and `passes: false`).
 - `cite_check.py` folds into `adhd-research`; `token_budget.py` stays as the skill-audit tool (`adhd audit`).
-- Existing tests are ported; `install.sh` keeps `--target`, `--scope`, `--dry-run`, `--uninstall`, adds non-destructive hook installation for Claude Code and Antigravity, and adds `--pack code[,writing,visual]|all` (defaults to `code` in v1.0) so code-only projects never pay startup token tax for unused domain skills.
+- Existing tests are ported; `install.sh` keeps `--target`, `--scope`, `--dry-run`, `--uninstall`, adds non-destructive hook installation for Claude Code, Antigravity, and OpenAI Codex CLI, and adds `--pack code[,writing,visual]|all` (defaults to `code` in v1.0) so code-only projects never pay startup token tax for unused domain skills.
 
 ## 10. Build order
 
@@ -287,7 +297,7 @@ Each step ships with its offline eval passing.
 - BM25 lexical recall in stdlib; no embeddings anywhere in v1.0.
 - Brief budget ~600 tokens; pinned items exceed the budget rather than dropping.
 - `Stop` hook blocks once per turn, not repeatedly.
-- Non-destructive JSON hook merging in `.claude/settings.json` and `.agents/hooks.json` / `~/.gemini/config/hooks.json`.
+- Non-destructive JSON hook merging in `.claude/settings.json`, `.agents/hooks.json` / `~/.gemini/config/hooks.json`, and `.codex/hooks.json` / `~/.codex/hooks.json`.
 - `PreToolUse` command rewriting applies only to single unwrapped test/build commands; compound shell pipelines stay untouched (hint only).
 - `install.sh --pack` flag (default `code` in v1.0) to avoid unused skill startup tax.
 - `README.md` reports verified offline metrics only until the owner runs `adhd eval live`.

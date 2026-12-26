@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Dual-host lifecycle hooks (Claude Code & Antigravity) and non-destructive config mergers.
+"""Multi-host lifecycle hooks (Claude Code, Antigravity & OpenAI Codex CLI) and non-destructive config mergers.
 
 Dormancy guarantee: every event walks up from `cwd` / `workspacePaths[0]` for `.adhd/`.
-If absent, exits 0 immediately (`{}` for Antigravity, empty stdout for Claude Code)
+If absent, exits 0 immediately (`{}` for Antigravity/Codex, empty stdout for Claude Code)
 without creating files or blocking unrelated workspaces.
 
 Stdlib-only (Python 3.9+).
@@ -64,7 +64,7 @@ def is_rewritable_test_command(cmd: str) -> bool:
 
 
 def _detect_host(payload: Dict[str, object], explicit_host: Optional[str]) -> str:
-    if explicit_host in {"claude", "antigravity"}:
+    if explicit_host in {"claude", "antigravity", "codex"}:
         return explicit_host
     if "workspacePaths" in payload or "hookEventName" in payload or "toolCall" in payload:
         return "antigravity"
@@ -72,7 +72,7 @@ def _detect_host(payload: Dict[str, object], explicit_host: Optional[str]) -> st
 
 
 def _empty_for(host: str) -> Tuple[int, str]:
-    return (0, "{}") if host == "antigravity" else (0, "")
+    return (0, "{}") if host in {"antigravity", "codex"} else (0, "")
 
 
 def _resolve_workspace_root(payload: Dict[str, object]) -> Optional[Path]:
@@ -148,21 +148,43 @@ def _flush_pending_notices(adhd_dir: Path) -> List[str]:
     return notices
 
 
-def _extract_edited_path(payload: Dict[str, object], host: str) -> Optional[str]:
+CODEX_PATCH_PATH_RE = re.compile(
+    r"^\*\*\* (?:Update|Add|Delete) File:\s*(.+?)\s*$|^\*\*\* Move to:\s*(.+?)\s*$",
+    re.MULTILINE,
+)
+
+
+def _extract_edited_paths(payload: Dict[str, object], host: str) -> List[str]:
+    paths: List[str] = []
     if host == "antigravity":
         tc = payload.get("toolCall")
         args = tc.get("args", {}) if isinstance(tc, dict) else {}
         if isinstance(args, dict):
             for key in ("Path", "path", "TargetFile", "file_path"):
                 if isinstance(args.get(key), str) and args[key]:
-                    return str(args[key])
+                    paths.append(str(args[key]))
+                    break
     else:
         ti = payload.get("tool_input")
         if isinstance(ti, dict):
+            if host == "codex":
+                patch_text = ti.get("command")
+                if isinstance(patch_text, str):
+                    for match in CODEX_PATCH_PATH_RE.finditer(patch_text):
+                        path = (match.group(1) or match.group(2) or "").strip()
+                        if path and path not in paths:
+                            paths.append(path)
             for key in ("file_path", "path", "Path"):
                 if isinstance(ti.get(key), str) and ti[key]:
-                    return str(ti[key])
-    return None
+                    if str(ti[key]) not in paths:
+                        paths.append(str(ti[key]))
+                    break
+    return paths
+
+
+def _extract_edited_path(payload: Dict[str, object], host: str) -> Optional[str]:
+    paths = _extract_edited_paths(payload, host)
+    return paths[0] if paths else None
 
 
 def _rel_to_root(root: Path, raw_path: str) -> str:
@@ -183,7 +205,7 @@ def handle_hook_event(
     adhd_bin: Optional[Path] = None,
 ) -> Tuple[int, str]:
     """Process one hook event payload; fails open on malformed input and stays dormant without `.adhd/`."""
-    fallback_host = host if host in {"claude", "antigravity"} else "claude"
+    fallback_host = host if host in {"claude", "antigravity", "codex"} else "claude"
     if not payload_raw or not payload_raw.strip():
         return _empty_for(fallback_host)
     try:
@@ -228,7 +250,7 @@ def handle_hook_event(
                 return 0, json.dumps({"decision": "allow", "overwrite": {"CommandLine": wrapped}})
             return 0, "{}"
 
-        # Claude Code PreToolUse
+        # Claude Code and OpenAI Codex CLI PreToolUse share the same Bash schema.
         tool_name = str(payload.get("tool_name", ""))
         ti = payload.get("tool_input")
         cmd = str(ti.get("command", "")) if isinstance(ti, dict) else ""
@@ -256,26 +278,31 @@ def handle_hook_event(
                         }
                     }
                 )
-        return 0, ""
+        return _empty_for(resolved_host)
 
     if event == "PostToolUse":
-        edited = _extract_edited_path(payload, resolved_host)
-        if edited and _has_open_failure_or_failing_contract(adhd_dir):
-            rel = _rel_to_root(root, edited)
-            if tamper_guard.is_test_path(rel):
-                findings = tamper_guard.inspect_test_tamper(root, rel, adhd_dir=adhd_dir)
-                if findings:
-                    if resolved_host == "antigravity":
-                        _queue_pending_notices(adhd_dir, findings)
-                        return 0, "{}"
-                    return 0, json.dumps(
-                        {
-                            "hookSpecificOutput": {
-                                "hookEventName": "PostToolUse",
-                                "additionalContext": "[ADHD TAMPER WARNING] " + "; ".join(findings),
-                            }
-                        }
+        edited_paths = _extract_edited_paths(payload, resolved_host)
+        if edited_paths and _has_open_failure_or_failing_contract(adhd_dir):
+            findings: List[str] = []
+            for edited in edited_paths:
+                rel = _rel_to_root(root, edited)
+                if tamper_guard.is_test_path(rel):
+                    findings.extend(
+                        tamper_guard.inspect_test_tamper(root, rel, adhd_dir=adhd_dir)
                     )
+            findings = list(dict.fromkeys(findings))
+            if findings:
+                if resolved_host == "antigravity":
+                    _queue_pending_notices(adhd_dir, findings)
+                    return 0, "{}"
+                return 0, json.dumps(
+                    {
+                        "hookSpecificOutput": {
+                            "hookEventName": "PostToolUse",
+                            "additionalContext": "[ADHD TAMPER WARNING] " + "; ".join(findings),
+                        }
+                    }
+                )
         return _empty_for(resolved_host)
 
     if event == "PreInvocation" and resolved_host == "antigravity":
@@ -320,11 +347,11 @@ def handle_hook_event(
             return 0, "{}"
 
         if bool(payload.get("stop_hook_active")):
-            return 0, ""
+            return _empty_for(resolved_host)
         changed, _ = contract.has_changes_since_check(root, adhd_dir)
         if changed:
             return 0, json.dumps({"decision": "block", "reason": reason})
-        return 0, ""
+        return _empty_for(resolved_host)
 
     return _empty_for(resolved_host)
 
@@ -456,3 +483,96 @@ def remove_antigravity_hooks(hooks_path: Path) -> None:
     if "adhd-kit" in data:
         del data["adhd-kit"]
         hooks_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def merge_codex_hooks(hooks_path: Path, adhd_bin: Path) -> None:
+    """Idempotently merge ADHD-kit hooks into Codex CLI hooks.json, preserving user hooks."""
+    data = _read_json_dict(hooks_path)
+    hooks_obj = data.get("hooks")
+    if not isinstance(hooks_obj, dict):
+        hooks_obj = {}
+    data["hooks"] = hooks_obj
+    bin_str = str(adhd_bin)
+    desired = {
+        "SessionStart": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": f'python3 "{bin_str}" hook --host codex SessionStart',
+                    }
+                ]
+            }
+        ],
+        "PreToolUse": [
+            {
+                "matcher": "^Bash$",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": f'python3 "{bin_str}" hook --host codex PreToolUse',
+                    }
+                ],
+            }
+        ],
+        "PostToolUse": [
+            {
+                "matcher": "^apply_patch$",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": f'python3 "{bin_str}" hook --host codex PostToolUse',
+                    }
+                ],
+            }
+        ],
+        "PreCompact": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": f'python3 "{bin_str}" hook --host codex PreCompact',
+                    }
+                ]
+            }
+        ],
+        "Stop": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": f'python3 "{bin_str}" hook --host codex Stop',
+                    }
+                ]
+            }
+        ],
+    }
+    for event, adhd_entries in desired.items():
+        existing = hooks_obj.get(event)
+        preserved = (
+            [e for e in existing if not _is_adhd_hook_entry(e)]
+            if isinstance(existing, list)
+            else []
+        )
+        hooks_obj[event] = [*preserved, *adhd_entries]
+    hooks_path.parent.mkdir(parents=True, exist_ok=True)
+    hooks_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def remove_codex_hooks(hooks_path: Path) -> None:
+    """Remove only ADHD-kit hook entries from Codex CLI hooks.json."""
+    if not hooks_path.exists():
+        return
+    data = _read_json_dict(hooks_path)
+    hooks_obj = data.get("hooks")
+    if not isinstance(hooks_obj, dict):
+        return
+    for event in list(hooks_obj.keys()):
+        entries = hooks_obj.get(event)
+        if isinstance(entries, list):
+            kept = [e for e in entries if not _is_adhd_hook_entry(e)]
+            if kept:
+                hooks_obj[event] = kept
+            else:
+                del hooks_obj[event]
+    hooks_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")

@@ -19,7 +19,7 @@ Usage:
   adhd [--root DIR] recipe <save|list> ...
   adhd [--root DIR] promote <LESSON_ID> --pattern '<re>' --glob '<glob>' --message '<hint>'
   adhd [--root DIR] brief [--budget 600]
-  adhd hook [--host claude|antigravity] <Event | install | remove>
+  adhd hook [--host claude|antigravity|codex] <Event | install | remove>
   adhd [--root DIR] eval <offline [--write] | live --agent claude|agy [--k 3] [--task-limit N] [--mock]>
   adhd [--root DIR] cite <file> [--strict]
   adhd [--root DIR] migrate
@@ -421,7 +421,7 @@ def _cmd_hook(rest: List[str]) -> int:
     if rest and rest[0] in {"install", "remove"}:
         action = rest[0]
         p = argparse.ArgumentParser(prog=f"adhd hook {action}")
-        p.add_argument("--host", required=True, choices=("claude", "antigravity"))
+        p.add_argument("--host", required=True, choices=("claude", "antigravity", "codex"))
         p.add_argument("--config", required=True)
         p.add_argument("--bin", dest="adhd_bin", default=str(SCRIPT_DIR / "adhd.py"))
         ns = p.parse_args(rest[1:])
@@ -429,17 +429,21 @@ def _cmd_hook(rest: List[str]) -> int:
         if action == "install":
             if ns.host == "claude":
                 hooks.merge_claude_hooks(cfg, Path(ns.adhd_bin))
-            else:
+            elif ns.host == "antigravity":
                 hooks.merge_antigravity_hooks(cfg, Path(ns.adhd_bin))
+            else:
+                hooks.merge_codex_hooks(cfg, Path(ns.adhd_bin))
         else:
             if ns.host == "claude":
                 hooks.remove_claude_hooks(cfg)
-            else:
+            elif ns.host == "antigravity":
                 hooks.remove_antigravity_hooks(cfg)
+            else:
+                hooks.remove_codex_hooks(cfg)
         return 0
 
     p = argparse.ArgumentParser(prog="adhd hook")
-    p.add_argument("--host", choices=("claude", "antigravity"), default=None)
+    p.add_argument("--host", choices=("claude", "antigravity", "codex"), default=None)
     p.add_argument("event")
     ns = p.parse_args(rest)
     payload_raw = sys.stdin.read()

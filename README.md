@@ -16,7 +16,7 @@ AI coding agents exhibit the same executive-function limits that everyday produc
 4. **Task-Seeded Ranked Repo Map (`adhd map`)** — Multi-language symbol + reference extractor cached incrementally by `(mtime_ns, size)` under `.adhd/index/repo_index.json`, ranked via Personalized PageRank seeded by `--focus` and dirty files.
 5. **Deterministic Cache-Safe Brief (`adhd brief`)** — 7-section layout (static map pointer first, goal recited last, zero wall-clock timestamps) where pinned invariants and open failures are never dropped.
 6. **Learning Loop (`adhd deadend`, `adhd lesson`, `adhd recipe`, `adhd promote`)** — Turns dead ends into cross-project lessons (`~/.adhd/library/`), successes into reusable recipes, and repeated mistakes into regex/glob rules enforced by `adhd check`.
-7. **Dual-Host Lifecycle Hooks (`adhd hook`)** — Non-destructive hook installation for **Claude Code** (`.claude/settings.json`) and **Antigravity** (`.agents/hooks.json` / `~/.gemini/config/hooks.json`), including `SessionStart` brief injection, single-command `PreToolUse` wrapping, `PostToolUse` test-tamper guard, and single-block `Stop` verification. **Dormant in any folder without `.adhd/`.**
+7. **Multi-Host Lifecycle Hooks (`adhd hook`)** — Non-destructive hook installation for **Claude Code** (`.claude/settings.json`), **Antigravity** (`.agents/hooks.json` / `~/.gemini/config/hooks.json`), and **OpenAI Codex CLI** (`.codex/hooks.json` / `~/.codex/hooks.json`), including `SessionStart` brief injection, single-command `PreToolUse` wrapping, `PostToolUse` test-tamper guard, and single-block `Stop` verification. **Dormant in any folder without `.adhd/`.** Codex CLI requires a one-time `/hooks` review to trust newly installed hooks.
 
 > **Phase 2 roadmap (after Code is proven):** Writing pack (story bible + temporal continuity verifier) and Visual pack (`design-tokens.json` linter + stdlib asset manifest). Core schemas already carry entity tags and bi-temporal fields so Phase 2 plugs in without breaking changes.
 
@@ -64,7 +64,7 @@ python3 scripts/adhd.py eval live --agent agy --k 3
 Zero dependencies — **Python 3.9+ standard library only**.
 
 ```bash
-# Project install (skills + .adhd/bin/adhd.py + Claude Code & Antigravity hooks)
+# Project install (skills + .adhd/bin/adhd.py + Claude Code, Antigravity & Codex hooks)
 ./install.sh --target all --scope project --pack code --dir /path/to/your-repo
 
 # Global install (hooks remain dormant in any repo until you run `adhd init`)
@@ -73,6 +73,8 @@ Zero dependencies — **Python 3.9+ standard library only**.
 # Clean non-destructive uninstall (preserves your own hooks and settings)
 ./install.sh --target all --scope project --dir /path/to/your-repo --uninstall
 ```
+
+> **Codex CLI:** After installing, open `/hooks` inside Codex once to review and trust the ADHD-kit hooks. Codex skips new or changed non-managed hooks until they are trusted; skills under `.agents/skills/` work without approval.
 
 ### Core CLI Commands
 

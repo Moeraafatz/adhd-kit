@@ -3,7 +3,7 @@ set -euo pipefail
 
 # ADHD-kit Universal Installer
 # Installs portable SKILL.md packs, IDE rules, zero-dependency Python CLI (.adhd/bin),
-# and non-destructive lifecycle hooks for Claude Code and Antigravity.
+# and non-destructive lifecycle hooks for Claude Code, Antigravity, and OpenAI Codex CLI.
 
 REPO_URL="${ADHD_KIT_REPO:-https://github.com/Moeraafatz/adhd-kit.git}"
 TARGETS="all"
@@ -220,6 +220,14 @@ hook_tool_py() {
   fi
 }
 
+codex_hooks_file() {
+  if [ "$SCOPE" = "global" ] && [ -n "${CODEX_HOME:-}" ]; then
+    echo "$CODEX_HOME/hooks.json"
+  else
+    echo "$BASE_DIR/.codex/hooks.json"
+  fi
+}
+
 echo "[adhd-kit] Mode: $( [ "$UNINSTALL" -eq 1 ] && echo "uninstall" || echo "install" ) | Scope: $SCOPE | Pack: $PACKS | Base: $BASE_DIR | Targets: $TARGETS"
 
 if [ "$UNINSTALL" -eq 1 ]; then
@@ -231,6 +239,12 @@ if [ "$UNINSTALL" -eq 1 ]; then
     fi
   fi
   should_run_target codex && remove_skills_from "$BASE_DIR/.agents/skills"
+  if should_run_target codex; then
+    CODEX_HOOKS="$(codex_hooks_file)"
+    if [ -n "$HOOK_PY" ] && [ -f "$CODEX_HOOKS" ]; then
+      run_cmd python3 "$HOOK_PY" hook remove --host codex --config "$CODEX_HOOKS"
+    fi
+  fi
   should_run_target gemini && remove_skills_from "$BASE_DIR/.gemini/skills"
   if should_run_target antigravity; then
     remove_skills_from "$BASE_DIR/.gemini/antigravity/skills"
@@ -269,6 +283,10 @@ fi
 
 if should_run_target codex; then
   install_shared_agents_skills
+  CODEX_HOOKS="$(codex_hooks_file)"
+  echo "[adhd-kit] Merging Codex CLI hooks (dormant until adhd init) -> $CODEX_HOOKS"
+  run_cmd python3 "$SRC_ROOT/scripts/adhd.py" hook install --host codex --config "$CODEX_HOOKS" --bin "$ADHD_PY"
+  echo "[adhd-kit] In Codex, open /hooks once to review and trust the new ADHD-kit hooks."
 fi
 
 if should_run_target cursor; then

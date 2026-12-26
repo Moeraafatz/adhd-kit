@@ -27,4 +27,4 @@ Disciplined coding workflow optimized for cost-per-verified-success without losi
    python3 .adhd/bin/adhd.py check F1 --candidates ../cand1,../cand2
    ```
 4. **Never tamper with failing tests:** Do not delete assertions, add `skip`/`xfail`, or insert `return True` to pass a failing check; fix the production code instead.
-5. **Non-hook hosts (advisory):** Run `adhd brief` at session start and `adhd check` before finishing.
+5. **Hosts without installed hooks (Cursor, Gemini CLI, Copilot, or un-hooked Codex — advisory):** Run `adhd brief` at session start and `adhd check` before finishing.
