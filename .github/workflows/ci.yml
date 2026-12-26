@@ -26,11 +26,17 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Audit agentskills.io compliance & startup token tax
-        run: python3 scripts/occam.py audit skills --max-startup-tokens 350
+      - name: Validate installer shell syntax
+        run: bash -n install.sh
 
-      - name: Run unit and installer integration tests
+      - name: Audit agentskills.io compliance & startup token tax
+        run: python3 scripts/adhd.py audit skills --max-startup-tokens 350
+
+      - name: Run unit and integration tests
         run: python3 -m unittest discover -s tests -v
 
-      - name: Run reproducible offline benchmarks
-        run: python3 benchmarks/run_benchmarks.py
+      - name: Run deterministic offline integrity evals
+        run: python3 scripts/adhd.py eval offline
+
+      - name: Smoke-test live eval pipeline with mock solver and holdout guard
+        run: python3 scripts/adhd.py eval live --mock --task-limit 3 --k 2

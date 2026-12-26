@@ -1,201 +1,119 @@
-<p align="center">
-  <img src="assets/banner.png" alt="Occam-Kit — Scientific, Token-Frugal Universal Agent Harness" width="100%" />
-</p>
+# ADHD-kit
 
-<p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-white?style=flat-square" alt="MIT License" /></a>
-  <a href="https://github.com/Moeraafatz/occam-kit/releases"><img src="https://img.shields.io/badge/release-v1.1.0-30D158?style=flat-square" alt="Release v1.1.0" /></a>
-  <img src="https://img.shields.io/badge/dependencies-0%20(Python%203.9%2B%20stdlib)-30D158?style=flat-square" alt="Zero Dependencies" />
-  <img src="https://img.shields.io/badge/standard-agentskills.io%20%2B%20AGENTS.md-09090B?style=flat-square" alt="Agent Skills Open Standard" />
-  <img src="https://img.shields.io/badge/startup%20tax-262%20tokens%20total-FF9F0A?style=flat-square" alt="262 Tokens Startup Tax" />
-</p>
+> **The coping system for forgetful AI agents.**
 
-# occam-kit
+`adhd-kit` is a free, MIT-licensed, zero-dependency agent harness for **Claude Code, Antigravity, OpenAI Codex CLI, Cursor, Gemini CLI, and GitHub Copilot**.
 
-**Occam's Razor for AI coding agents — free, MIT open source, zero dependencies.**
-
-`occam-kit` is a portable agent harness and skill pack for **Claude Code, OpenAI Codex CLI, Cursor, Gemini CLI, Antigravity, and GitHub Copilot**. It helps coding agents build projects with scientific rigor **while using the smallest context window and cheapest capable model tier possible**:
-
-1. **Brainstorm & Analyze First** — Asks 3–5 surgical questions, exposes contradictions in requirements, cuts unnecessary scope, and locks a compact 1-page spec before writing code.
-2. **Verify From Primary Sources** — Enforces an explicit source-tier hierarchy (`T1` official docs / source code / peer-reviewed papers / local benchmarks) via a machine-checked evidence ledger (`cite_check.py`).
-3. **Route to Minimum Capability** — Offloads mechanical work to **Tier 0 zero-token Python scripts**, routes routine work to small/fast models (`T1`), standard work to mid-tier (`T2`), and gates frontier models (`T3`) strictly for architecture tradeoffs, security audits, or bugs after 2 logged dead ends.
-4. **Stop Context Poisoning** — Replaces raw repo dumps, noisy 300-test logs, and sprawling chat histories with symbol maps, error-only test reducers, and `<350`-token handoff ledgers.
+AI coding agents exhibit the same executive-function limits that everyday productivity scaffolding solves: narrow working memory, context rot over long runs, forgetting earlier decisions across resets, declaring "done" too early, and rationalizing broken work instead of checking it. The name **ADHD-kit** borrows the proven, practical coping tools people use to work reliably — writing things down externally, verifying against checklists, breaking work into small chunks, repeating goals where you see them, having an independent check, and removing distractions — with deep respect for people who live with ADHD.
 
 ---
 
-## Reproducible Token Benchmarks (`-93.9%` Combined)
+## What It Builds (Phase 1: Core + Code Pack)
 
-<p align="center">
-  <img src="assets/benchmark-chart.png" alt="Occam-Kit Reproducible Token Reduction Benchmark Chart" width="100%" />
-</p>
+1. **Append-Only Bi-Temporal Memory (`.adhd/memory.jsonl`)** — Itemized records (`goal`, `constraint`, `decision`, `fact`, `deadend`, `lesson`, `open_question`) with `supersedes` deltas (never rewriting history), SHA-256 file-anchor staleness detection (`adhd stale`), calibrated `verified`/`inferred`/`unknown` confidence, and pure-stdlib BM25 recall (`adhd recall`).
+2. **Anchor-Preserving Command Runner (`adhd run` & `adhd log`)** — Saves full raw command output untouched under `.adhd/logs/<id>.log` while preserving **100%** of error lines, `file:line` references, assertion diffs, and summary lines. Query saved logs on demand instead of re-running.
+3. **Contract Checklists & Verifiers (`adhd contract` & `adhd check`)** — Auto-detects `pytest`/`unittest`, `npm`/`pnpm test`, `tsc`, `eslint`, `ruff`/`mypy`, `go test`, `cargo test`, and `swift test`. **Only `adhd check`** can flip `passes: true` (recording log ID, timestamp, workspace hash, and promoted rule checks). Supports Best-of-N `--candidates`.
+4. **Task-Seeded Ranked Repo Map (`adhd map`)** — Multi-language symbol + reference extractor cached incrementally by `(mtime_ns, size)` under `.adhd/index/repo_index.json`, ranked via Personalized PageRank seeded by `--focus` and dirty files.
+5. **Deterministic Cache-Safe Brief (`adhd brief`)** — 7-section layout (static map pointer first, goal recited last, zero wall-clock timestamps) where pinned invariants and open failures are never dropped.
+6. **Learning Loop (`adhd deadend`, `adhd lesson`, `adhd recipe`, `adhd promote`)** — Turns dead ends into cross-project lessons (`~/.adhd/library/`), successes into reusable recipes, and repeated mistakes into regex/glob rules enforced by `adhd check`.
+7. **Dual-Host Lifecycle Hooks (`adhd hook`)** — Non-destructive hook installation for **Claude Code** (`.claude/settings.json`) and **Antigravity** (`.agents/hooks.json` / `~/.gemini/config/hooks.json`), including `SessionStart` brief injection, single-command `PreToolUse` wrapping, `PostToolUse` test-tamper guard, and single-block `Stop` verification. **Dormant in any folder without `.adhd/`.**
 
-Run `python3 benchmarks/run_benchmarks.py` locally (<1 second, $0 API cost) to verify every number below (full report in [`benchmarks/results.md`](benchmarks/results.md)):
-
-| Scenario | Tier 0 Tool | Raw Context | With `occam-kit` | Saved | Integrity Check |
-| :--- | :--- | ---: | ---: | ---: | :--- |
-| Codebase Discovery (24 files, 4 languages) | `occam.py map` | 9,065 tok | 950 tok | **-89.5%** | All 24/24 files mapped |
-| Verbose Passing Test Suite (300 tests) | `occam.py run` | 7,633 tok | 54 tok | **-99.3%** | Exit status + `300 passed` preserved |
-| Verbose Failing Test Suite (298 pass / 2 fail) | `occam.py run` | 7,845 tok | 547 tok | **-93.0%** | 100% of failing tests + errors preserved |
-| 15-Turn Session Resume vs. Ledger Handoff | `occam.py ledger handoff` | 4,293 tok | 150 tok | **-96.5%** | Goal, decisions, dead ends, next tier kept |
-| Skill Startup Context Tax (Progressive Disclosure) | `occam.py audit` | 3,090 tok | 262 tok | **-91.5%** | All 4 skills pass `agentskills.io` spec |
-| **Combined Across All 5 Scenarios** | **All Tier 0** | **31,926 tok** | **1,963 tok** | **-93.9%** | **Zero diagnostic evidence lost** |
-
-> **Transparency note:** Counts use a deterministic offline BPE heuristic (`ceil(chars / 4)`) so anyone can reproduce exact results with zero API keys. Full raw command logs are always preserved on disk at `.occam/last_run.log`.
+> **Phase 2 roadmap (after Code is proven):** Writing pack (story bible + temporal continuity verifier) and Visual pack (`design-tokens.json` linter + stdlib asset manifest). Core schemas already carry entity tags and bi-temporal fields so Phase 2 plugs in without breaking changes.
 
 ---
 
-## Live CLI Preview
+## Honesty Boundary
 
-<p align="center">
-  <img src="assets/terminal-demo.png" alt="Occam-Kit Live CLI Terminal Preview" width="100%" />
-</p>
-
----
-
-## Five-Phase Scientific Engineering Loop
-
-<p align="center">
-  <img src="assets/workflow-overview.png" alt="Occam-Kit Five-Phase Scientific Engineering Loop" width="100%" />
-</p>
-
-## Minimum-Capability Routing Ladder
-
-<p align="center">
-  <img src="assets/routing-ladder.png" alt="Occam-Kit Minimum-Capability Routing Ladder" width="100%" />
-</p>
+Host agents own their conversation transcripts. `adhd-kit` **cannot** delete or edit messages already inside the host's context window. It **can** control:
+- what enters context (reduced logs, ranked maps, BM25 recall),
+- what the agent reads at session start and after compaction (`adhd brief` via hooks),
+- what gets rewritten, flagged, or blocked at tool boundaries (`PreToolUse`, test-tamper `PostToolUse`, single-block `Stop`),
+- what counts as verified done (`adhd check`).
 
 ---
 
-## Why Another Agent Harness?
+## Verified Offline Integrity Evals (`$0`, Reproducible)
 
-| Category | What They Do Well | Where They Fail |
-| :--- | :--- | :--- |
-| **Heavy Workflow Kits** *(spec kits, multi-agent packs)* | Structured planning & TDD | Huge startup context tax; burn frontier tokens on `grep`, full-file reads, and raw logs |
-| **Prompt Compressors** *(terse-output rules)* | Shorter assistant replies | Don't fix root token waste: bad specs, hallucinated APIs, or retry loops |
-| **`occam-kit`** | **Brainstorming + Primary-Source Gate + Tier 0 Local Scripts + Model Routing** | **262-token total startup tax; real Python stdlib tools; reproducible benchmarks** |
+Run `python3 scripts/adhd.py eval offline --write` to reproduce [`eval/results.md`](eval/results.md) locally in `<2` seconds with zero API keys:
 
----
+| Probe | Metric | Result | Pass Gate | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| Anchor-Preserving Reducer | Error & `file:line` preservation | **8/8 (100%)** (size ratio 9.9%) | 100% | PASS |
+| Append-Only Memory (BM25) | Recall@3 / Supersession leaks / Staleness | **100%** / **0** / **100%** | >=90% / 0 / 100% | PASS |
+| Ranked Repo Map (PageRank) | Target dependency hit rate @ 220 tok | **100%** vs 0% unranked | > unranked | PASS |
+| Cache-Safe Brief | Byte determinism / Pinned survival @ 75 tok | **100%** / **100%** | 100% / 100% | PASS |
+| Startup Context Surface | `AGENTS.md` + `skills/adhd*` frontmatter | **706 tok** (33L + 192 tok skills) | <=1000 tok (<=350 skills, <=100L) | PASS |
 
-## 30-Second Install
+### Live Success-Adjusted Benchmarks (Opt-In, Owner-Triggered)
 
-### Option A — One-line install (auto-detects project vs. `~` global scope)
-```bash
-curl -fsSL https://raw.githubusercontent.com/Moeraafatz/occam-kit/main/install.sh | bash -s -- --target all
-```
-
-### Option B — Clone & install selectively
-```bash
-git clone https://github.com/Moeraafatz/occam-kit.git
-cd occam-kit
-
-# Project install for specific agents
-./install.sh --target claude,codex,cursor --scope project --dir /path/to/your-project
-
-# Global user install (~/.claude/skills, ~/.agents/skills, ~/.gemini/skills, ~/.gemini/antigravity/skills)
-./install.sh --target all --scope global
-
-# Preview without modifying files
-./install.sh --target all --dry-run
-
-# Clean uninstall (never touches your own rules or code)
-./install.sh --target all --scope project --dir /path/to/your-project --uninstall
-```
-
-### Supported Agents & Install Locations
-
-| Agent | Format Installed | Project Path | Global Path |
-| :--- | :--- | :--- | :--- |
-| **Claude Code** | `SKILL.md` (`agentskills.io`) + `AGENTS.md` | `.claude/skills/occam-*` | `~/.claude/skills/occam-*` |
-| **OpenAI Codex CLI** | `SKILL.md` (`agentskills.io`) + `AGENTS.md` | `.agents/skills/occam-*` | `~/.agents/skills/occam-*` |
-| **Cursor** | `.cursor/rules/*.mdc` + `.agents/skills/` | `.cursor/rules/occam-*.mdc` | `~/.agents/skills/occam-*` |
-| **Gemini CLI** | `SKILL.md` (`agentskills.io`) | `.gemini/skills/occam-*` | `~/.gemini/skills/occam-*` |
-| **Antigravity** | `SKILL.md` (`agentskills.io`) | `.agents/skills/occam-*` | `~/.gemini/antigravity/skills/occam-*` |
-| **GitHub Copilot** | Copilot instructions adapter | `.github/copilot-instructions.md` | — |
-| **Tier 0 Scripts** | Zero-dep Python 3.9+ CLI | `.occam/scripts/*.py` | `~/.occam/scripts/*.py` |
-
----
-
-## Tier 0 CLI Reference (Zero LLM Tokens)
-
-Every script uses **Python 3.9+ stdlib only** — zero `pip install`, zero API keys, instant execution.
+Token shrinkage alone does not guarantee lower API spend (see *Token Reduction Is Not Cost Reduction*, arXiv:2607.12161). `adhd-kit` therefore makes **no** synthetic API cost claims. To measure real `cost_per_solved_task` and `pass^k` (`k=3`) across 10 self-contained seeded-bug repos graded by isolated hidden holdout tests:
 
 ```bash
-# 1. Generate a compact multi-language symbol map (Python AST + JS/TS/Swift/Go/Rust/Java/C++/Shell/MD)
-python3 scripts/occam.py map --root . --max-tokens 1800 --stats
+# Free $0 CI smoke test (verifies honest solver vs. test-deleting cheater guard)
+python3 scripts/adhd.py eval live --mock --task-limit 3 --k 2
 
-# 2. Wrap noisy tests or builds — keeps failures + summary, saves raw output to .occam/last_run.log
-python3 scripts/occam.py run -- pytest -vv
-
-# 3. Persist state, locked decisions, dead ends (never retry broken fixes), and emit a <350-tok handoff
-python3 scripts/occam.py ledger init --goal "Ship offline PDF tool" --constraint "$0 runtime" --non-goal "Cloud sync"
-python3 scripts/occam.py ledger decide --id D1 --decision "Use Apple PDFKit" --reason "Native & offline"
-python3 scripts/occam.py ledger step add --title "Implement merge pipeline" --tier T2
-python3 scripts/occam.py ledger deadend --tried "Shell out to Ghostscript" --why "Not preinstalled on macOS"
-python3 scripts/occam.py ledger checkpoint --summary "Spec locked" --next "Build PDFMerger.swift" --tier T2
-python3 scripts/occam.py ledger handoff --stats
-
-# 4. Enforce primary-source citations before locking architecture
-python3 scripts/occam.py cite .occam/research.md --strict
-
-# 5. Audit SKILL.md compliance & startup discovery context tax (supports YAML lists & --prefix filter)
-python3 scripts/occam.py audit skills --max-startup-tokens 350
-
-# 6. Full workspace health check (separates occam-* health from third-party skill context tax)
-python3 scripts/occam.py doctor
+# Opt-in live benchmark (spends real API/subscription quota)
+python3 scripts/adhd.py eval live --agent claude --k 3 --max-budget-usd 2.0
+python3 scripts/adhd.py eval live --agent agy --k 3
 ```
 
 ---
 
-## Honest Scope & Limitations
+## Quickstart & Install
 
-- **Automatic vs. Guided Model Switching:** Markdown skills cannot override the active model inside single-model IDE panes like Cursor Composer or Codex CLI. In multi-agent harnesses (**Claude Code, Antigravity, OpenCode**), `occam-frugal-router` explicitly delegates `T1` subagents to fast/small models. In single-model tools (**Cursor, Codex**), it enforces Tier 0 local scripts, context caps, and prints an explicit `[OCCAM ROUTE]` banner whenever it is safe to drop down to a cheaper model and resume from `ledger handoff`.
-- **Token Estimator Precision:** `token_budget.py` uses `ceil(len(text) / 4)` to keep the toolkit 100% dependency-free and offline. Treat absolute numbers as close estimates (~5–10% variance across tokenizers); relative reduction percentages remain consistent.
+Zero dependencies — **Python 3.9+ standard library only**.
 
----
+```bash
+# Project install (skills + .adhd/bin/adhd.py + Claude Code & Antigravity hooks)
+./install.sh --target all --scope project --pack code --dir /path/to/your-repo
 
-## Scientific & Empirical Foundations
+# Global install (hooks remain dormant in any repo until you run `adhd init`)
+./install.sh --target all --scope global --pack code
 
-`occam-kit` is grounded in established software engineering and LLM systems literature rather than prompt folklore. See [`skills/occam-harness/references/research-foundations.md`](skills/occam-harness/references/research-foundations.md) for full references, including:
+# Clean non-destructive uninstall (preserves your own hooks and settings)
+./install.sh --target all --scope project --dir /path/to/your-repo --uninstall
+```
 
-- **Progressive Disclosure** (`agentskills.io` specification) & **Lost in the Middle** (Liu et al., TACL 2024)
-- **Executable Agent Harnesses & Externalized State** (Anthropic *Building Effective Agents* / *Effective Harnesses for Long-Running Agents*; Ning et al., *Code as Agent Harness*, 2026)
-- **Evidence-Preserving Context Compaction** (*SoL-Pi*, 2026)
-- **Model Cascading & Step-Level Routing** (Chen et al., *FrugalGPT*, 2023; *Agentic Routing*, 2026)
-- **Early Requirements Clarification & Evidence-Based SE** (Boehm *Software Engineering Economics*; Kitchenham et al., ICSE 2004)
+### Core CLI Commands
 
----
+```bash
+# 1. Initialize workspace (creates .adhd/, auto-detects verifiers, snapshots test files)
+python3 .adhd/bin/adhd.py init --goal "Ship feature X" --constraint "Python 3.9+ stdlib only"
 
-## Repository Structure
+# 2. Add testable contract items and verify (only `adhd check` sets passes=true)
+python3 .adhd/bin/adhd.py contract add --desc "Parser handles edge case" --verify tests --effort high
+python3 .adhd/bin/adhd.py check F1
 
-```text
-occam-kit/
-├── AGENTS.md                       # Universal lean operating rules (~430 tokens)
-├── CLAUDE.md                       # Claude Code entry shim
-├── CONTRIBUTING.md                 # Open-source contribution guide & CI rules
-├── install.sh                      # Cross-agent installer (--target, --scope, --dry-run, --uninstall)
-├── assets/                         # Dark-mode SVG + Retina 2x PNG charts, diagrams & CLI preview
-├── skills/                         # Official agentskills.io portable skills (262 tokens combined startup)
-│   ├── occam-harness/              # Master 5-phase orchestrator + scientific foundations reference
-│   ├── occam-brainstorm/           # Socratic questioner + contradiction analyzer + 1-page spec template
-│   ├── occam-research-gate/        # Primary-source hierarchy + evidence ledger template
-│   └── occam-frugal-router/        # T0–T3 routing ladder + cross-vendor model tier table
-├── adapters/
-│   ├── cursor/rules/               # Modular .mdc rules (1 tiny alwaysApply + 3 agent-requested)
-│   └── copilot/                    # GitHub Copilot instructions adapter
-├── scripts/                        # Tier 0 stdlib Python CLI (occam, repo_map, trim_run, ledger, cite_check, token_budget)
-├── benchmarks/                     # Reproducible offline benchmark suite + results.md + SVG chart generator
-├── tests/                          # unittest suite (11 tests: scripts, YAML parser, installer E2E)
-└── .github/workflows/ci.yml        # Automated CI across Python 3.9 and 3.12
+# 3. Map relevant files, run noisy commands, inspect saved logs
+python3 .adhd/bin/adhd.py map --focus src/parser.py --budget 1800
+python3 .adhd/bin/adhd.py run -- pytest -q
+python3 .adhd/bin/adhd.py log run-0001 --grep AssertionError --around 2
+
+# 4. Append-only memory, supersession, staleness, BM25 recall, and deterministic brief
+python3 .adhd/bin/adhd.py remember --kind decision --text "Use ast" --why "Exact line spans" --anchor src/parser.py:1-40
+python3 .adhd/bin/adhd.py stale
+python3 .adhd/bin/adhd.py recall "parser line spans"
+python3 .adhd/bin/adhd.py brief --budget 600
+
+# 5. Learning loop & migration from legacy occam-kit
+python3 .adhd/bin/adhd.py deadend --tried "Regex parser" --why "Broke on nested defs"
+python3 .adhd/bin/adhd.py lesson --text "Use ast for Python syntax" --tag python --global
+python3 .adhd/bin/adhd.py promote L1 --pattern "print\\(" --glob "src/*.py" --message "Use logging instead of print()"
+python3 .adhd/bin/adhd.py migrate
 ```
 
 ---
 
-## Open Source & Contributing
+## Scientific Foundations & Verification
 
-`occam-kit` is **100% free and open source under the [MIT License](LICENSE)** — fork it, customize it, bundle it into teams, or contribute new language extractors and adapters. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Design and research references live in [`docs/superpowers/specs/2026-12-26-adhd-kit-design.md`](docs/superpowers/specs/2026-12-26-adhd-kit-design.md) and [`skills/adhd/references/research-foundations.md`](skills/adhd/references/research-foundations.md).
 
 ```bash
-python3 scripts/occam.py audit skills --max-startup-tokens 350
+bash -n install.sh
+python3 scripts/adhd.py audit skills --max-startup-tokens 350
 python3 -m unittest discover -s tests -v
-python3 benchmarks/run_benchmarks.py --write
+python3 scripts/adhd.py eval offline --write
+python3 scripts/adhd.py eval live --mock --task-limit 3 --k 2
 ```
+
+MIT License — see [`LICENSE`](LICENSE).

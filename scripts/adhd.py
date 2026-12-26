@@ -20,6 +20,7 @@ Usage:
   adhd [--root DIR] promote <LESSON_ID> --pattern '<re>' --glob '<glob>' --message '<hint>'
   adhd [--root DIR] brief [--budget 600]
   adhd hook [--host claude|antigravity] <Event | install | remove>
+  adhd [--root DIR] eval <offline [--write] | live --agent claude|agy [--k 3] [--task-limit N] [--mock]>
   adhd [--root DIR] cite <file> [--strict]
   adhd [--root DIR] migrate
   adhd audit [skills_dir] [--max-startup-tokens 350] [--prefix adhd]
@@ -30,6 +31,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import json
 import platform
 import shutil
 import sys
@@ -44,6 +46,7 @@ if str(SCRIPT_DIR) not in sys.path:
 
 import brief  # noqa: E402
 import contract  # noqa: E402
+import eval_harness  # noqa: E402
 import hooks  # noqa: E402
 import learning  # noqa: E402
 import log_reducer  # noqa: E402
@@ -448,6 +451,57 @@ def _cmd_hook(rest: List[str]) -> int:
     return rc
 
 
+def _cmd_eval(root: Path, rest: List[str]) -> int:
+    p = argparse.ArgumentParser(prog="adhd eval")
+    sub = p.add_subparsers(dest="mode", required=True)
+
+    p_off = sub.add_parser("offline", help="Run deterministic $0 offline integrity evals.")
+    p_off.add_argument("--write", action="store_true", help="Write eval/results.md.")
+    p_off.add_argument("--json", action="store_true")
+
+    p_live = sub.add_parser("live", help="Run opt-in live (or --mock) benchmark eval.")
+    p_live.add_argument("--agent", choices=("claude", "agy"), default="claude")
+    p_live.add_argument("--k", type=int, default=3)
+    p_live.add_argument("--task-limit", type=int, default=None)
+    p_live.add_argument("--max-budget-usd", type=float, default=None)
+    p_live.add_argument("--mock", action="store_true")
+    p_live.add_argument("--out", default=None)
+
+    ns = p.parse_args(rest)
+    if ns.mode == "offline":
+        rep = eval_harness.run_offline_eval(root, write_report=ns.write)
+        if ns.json:
+            print(json.dumps(rep, indent=2))
+        else:
+            print(
+                f"[adhd eval offline] {'PASS' if rep['ok'] else 'FAIL'} | "
+                f"anchors={rep['reducer_anchor_preservation']*100:.0f}% | "
+                f"recall@3={rep['memory_recall_at_3']*100:.0f}% | "
+                f"map={rep['ranked_map_hit_rate']*100:.0f}% vs {rep['unranked_map_hit_rate']*100:.0f}% | "
+                f"brief_det={rep['brief_deterministic']} | "
+                f"surface={rep['startup_surface']['total_startup_tokens']} tok"
+            )
+        return 0 if rep["ok"] else 1
+
+    out_dir = Path(ns.out) if ns.out else (root / ".adhd" / "eval")
+    rep = eval_harness.run_live_eval(
+        out_dir,
+        agent=ns.agent,
+        k=ns.k,
+        mock=ns.mock,
+        task_limit=ns.task_limit,
+        max_budget_usd=ns.max_budget_usd,
+    )
+    print(f"[adhd eval {rep['mode']}] report -> {rep['md_report']}")
+    for arm, stats in rep["arms"].items():
+        print(
+            f"  - {arm}: solve_rate={stats['solve_rate']*100:.1f}%, "
+            f"pass^{ns.k}={stats['pass_hat_k']*100:.1f}%, "
+            f"cost/solved={stats['cost_per_solved_task']}"
+        )
+    return 0 if rep["ok"] else 1
+
+
 def _cmd_cite(rest: List[str]) -> int:
     p = argparse.ArgumentParser(prog="adhd cite")
     p.add_argument("file", nargs="?", default=".adhd/research.md")
@@ -522,6 +576,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return _cmd_brief(root, rest)
     if cmd == "hook":
         return _cmd_hook(rest)
+    if cmd == "eval":
+        return _cmd_eval(root, rest)
     if cmd == "cite":
         return _cmd_cite(rest)
     if cmd == "migrate":
