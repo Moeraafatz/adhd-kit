@@ -8,7 +8,7 @@ AI coding agents exhibit the same executive-function limits that everyday produc
 
 ---
 
-## What It Builds (Phase 1: Core + Code Pack)
+## What It Builds (v1.1: Core + Code Pack + Visual Pack)
 
 1. **Append-Only Bi-Temporal Memory (`.adhd/memory.jsonl`)** — Itemized records (`goal`, `constraint`, `decision`, `fact`, `deadend`, `lesson`, `open_question`) with `supersedes` deltas (never rewriting history), SHA-256 file-anchor staleness detection (`adhd stale`), calibrated `verified`/`inferred`/`unknown` confidence, and pure-stdlib BM25 recall (`adhd recall`).
 2. **Anchor-Preserving Command Runner (`adhd run` & `adhd log`)** — Saves full raw command output untouched under `.adhd/logs/<id>.log` while preserving **100%** of error lines, `file:line` references, assertion diffs, and summary lines. Query saved logs on demand instead of re-running.
@@ -17,8 +17,9 @@ AI coding agents exhibit the same executive-function limits that everyday produc
 5. **Deterministic Cache-Safe Brief (`adhd brief`)** — 7-section layout (static map pointer first, goal recited last, zero wall-clock timestamps) where pinned invariants and open failures are never dropped.
 6. **Learning Loop (`adhd deadend`, `adhd lesson`, `adhd recipe`, `adhd promote`)** — Turns dead ends into cross-project lessons (`~/.adhd/library/`), successes into reusable recipes, and repeated mistakes into regex/glob rules enforced by `adhd check`.
 7. **Multi-Host Lifecycle Hooks (`adhd hook`)** — Non-destructive hook installation for **Claude Code** (`.claude/settings.json`), **Antigravity** (`.agents/hooks.json` / `~/.gemini/config/hooks.json`), and **OpenAI Codex CLI** (`.codex/hooks.json` / `~/.codex/hooks.json`), including `SessionStart` brief injection, single-command `PreToolUse` wrapping, `PostToolUse` test-tamper guard, and single-block `Stop` verification. **Dormant in any folder without `.adhd/`.** Codex CLI requires a one-time `/hooks` review to trust newly installed hooks.
+8. **Visual Pack (`adhd visual`, v1.1)** — `design-tokens.json` (`colors`, `type_scale`, `spacing`, `radii`) as pinned constraints, `adhd visual lint` flagging hard-coded colors/sizes in CSS/SCSS/TSX/JSX/SVG not in tokens, and a deterministic `.adhd/asset-manifest.json` (`adhd visual manifest` / `verify`) recording SHA-256, format, dimensions (PNG/JPEG/GIF/WebP/SVG/ICO parsed with stdlib), and preserved `purpose`/`source`/`license` metadata. Registers `visual_tokens` and `visual_assets` verifiers for `adhd check`.
 
-> **Phase 2 roadmap (after Code is proven):** Writing pack (story bible + temporal continuity verifier) and Visual pack (`design-tokens.json` linter + stdlib asset manifest). Core schemas already carry entity tags and bi-temporal fields so Phase 2 plugs in without breaking changes.
+> **Roadmap:** Writing pack (story bible + temporal continuity verifier) lands next; the Visual pack shipped in v1.1 (item 8). Core schemas already carry entity tags and bi-temporal fields so Writing plugs in without breaking changes.
 
 ---
 
@@ -42,7 +43,7 @@ Run `python3 scripts/adhd.py eval offline --write` to reproduce [`eval/results.m
 | Append-Only Memory (BM25) | Recall@3 / Supersession leaks / Staleness | **100%** / **0** / **100%** | >=90% / 0 / 100% | PASS |
 | Ranked Repo Map (PageRank) | Target dependency hit rate @ 220 tok | **100%** vs 0% unranked | > unranked | PASS |
 | Cache-Safe Brief | Byte determinism / Pinned survival @ 75 tok | **100%** / **100%** | 100% / 100% | PASS |
-| Startup Context Surface | `AGENTS.md` + `skills/adhd*` frontmatter | **706 tok** (33L + 192 tok skills) | <=1000 tok (<=350 skills, <=100L) | PASS |
+| Startup Context Surface | `AGENTS.md` + `skills/adhd*` frontmatter | **797 tok** (34L + 260 tok skills) | <=1000 tok (<=350 skills, <=100L) | PASS |
 
 ### Live Success-Adjusted Benchmarks (Opt-In, Owner-Triggered)
 
@@ -66,6 +67,9 @@ Zero dependencies — **Python 3.9+ standard library only**.
 ```bash
 # Project install (skills + .adhd/bin/adhd.py + Claude Code, Antigravity & Codex hooks)
 ./install.sh --target all --scope project --pack code --dir /path/to/your-repo
+
+# Add the Visual pack (design-token lint + asset manifest)
+./install.sh --target all --scope project --pack code,visual --dir /path/to/your-repo
 
 # Global install (hooks remain dormant in any repo until you run `adhd init`)
 ./install.sh --target all --scope global --pack code
@@ -102,6 +106,12 @@ python3 .adhd/bin/adhd.py deadend --tried "Regex parser" --why "Broke on nested 
 python3 .adhd/bin/adhd.py lesson --text "Use ast for Python syntax" --tag python --global
 python3 .adhd/bin/adhd.py promote L1 --pattern "print\\(" --glob "src/*.py" --message "Use logging instead of print()"
 python3 .adhd/bin/adhd.py migrate
+
+# 6. Visual pack: tokens, lint, asset manifest, verify
+python3 .adhd/bin/adhd.py visual init
+python3 .adhd/bin/adhd.py visual lint
+python3 .adhd/bin/adhd.py visual manifest
+python3 .adhd/bin/adhd.py visual verify
 ```
 
 ---

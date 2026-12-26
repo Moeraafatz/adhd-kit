@@ -104,6 +104,15 @@ def detect_verifiers(root: Path) -> Dict[str, Dict[str, object]]:
         verifiers["swift_test"] = {"cmd": ["swift", "test"], "filter_flag": "--filter"}
         verifiers.setdefault("tests", {"cmd": ["swift", "test"], "filter_flag": "--filter"})
 
+    if (root / "design-tokens.json").exists():
+        verifiers["visual_tokens"] = {
+            "cmd": [sys.executable, "-B", str(SCRIPT_DIR / "visual_pack.py"), "lint"]
+        }
+    if (root / ".adhd" / "asset-manifest.json").exists():
+        verifiers["visual_assets"] = {
+            "cmd": [sys.executable, "-B", str(SCRIPT_DIR / "visual_pack.py"), "verify"]
+        }
+
     return verifiers
 
 

@@ -4,7 +4,7 @@ description: Socratic scoping that exposes requirement contradictions and conver
 license: MIT
 metadata:
   author: Moeraafatz
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # ADHD Brainstorm — Socratic Scoping into Contracts

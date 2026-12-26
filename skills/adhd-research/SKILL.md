@@ -4,7 +4,7 @@ description: Primary-source verification gate enforcing T1/T2/T3 citation tiers 
 license: MIT
 metadata:
   author: Moeraafatz
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # ADHD Research — Primary-Source Verification Gate

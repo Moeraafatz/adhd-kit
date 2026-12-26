@@ -26,6 +26,7 @@ Use this file as a map, not a manual. Load `skills/adhd*/SKILL.md` only when a p
 - `skills/adhd-brainstorm/SKILL.md` — Socratic scoping into contract items.
 - `skills/adhd-research/SKILL.md` — primary-source verification (`T1`/`T2`/`T3`) + `adhd cite`.
 - `skills/adhd-code/SKILL.md` — code-pack verifiers, tamper guard, ranked maps.
+- `skills/adhd-visual/SKILL.md` — visual pack: design-token lint and asset manifest (v1.1).
 - `docs/superpowers/specs/2026-12-26-adhd-kit-design.md` — architecture and honesty boundary.
 
 ## Honesty Boundary

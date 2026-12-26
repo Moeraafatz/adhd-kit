@@ -22,6 +22,7 @@ Usage:
   adhd hook [--host claude|antigravity|codex] <Event | install | remove>
   adhd [--root DIR] eval <offline [--write] | live --agent claude|agy [--k 3] [--task-limit N] [--mock]>
   adhd [--root DIR] cite <file> [--strict]
+  adhd [--root DIR] visual <init|lint|manifest|verify> [options]
   adhd [--root DIR] migrate
   adhd audit [skills_dir] [--max-startup-tokens 350] [--prefix adhd]
   adhd doctor [--root .]
@@ -38,7 +39,7 @@ import sys
 from pathlib import Path
 from typing import List, Optional
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
@@ -54,6 +55,7 @@ import memory_store  # noqa: E402
 import ranked_map  # noqa: E402
 import tamper_guard  # noqa: E402
 import token_budget  # noqa: E402
+import visual_pack  # noqa: E402
 
 
 def _resolve_root(raw_root: Optional[str]) -> Path:
@@ -520,6 +522,10 @@ def _cmd_cite(rest: List[str]) -> int:
     return 1
 
 
+def _cmd_visual(root: Path, rest: List[str]) -> int:
+    return visual_pack.run_cli(root, rest)
+
+
 def _cmd_migrate(root: Path, rest: List[str]) -> int:
     p = argparse.ArgumentParser(prog="adhd migrate")
     p.parse_args(rest)
@@ -584,6 +590,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return _cmd_eval(root, rest)
     if cmd == "cite":
         return _cmd_cite(rest)
+    if cmd == "visual":
+        return _cmd_visual(root, rest)
     if cmd == "migrate":
         return _cmd_migrate(root, rest)
     if cmd == "audit":

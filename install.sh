@@ -26,7 +26,7 @@ Usage:
 Options:
   --target <list>    Comma-separated: claude,codex,cursor,gemini,antigravity,copilot,all (default: all)
   --scope <mode>     Install scope: project | global (default: project)
-  --pack <list>      Domain packs: code | all (Phase 2 adds writing,visual; default: code)
+  --pack <list>      Domain packs: code, visual, or all (writing lands later; default: code)
   --dir <path>       Target project root when --scope project (default: current directory)
   --dry-run          Print actions without modifying files
   --uninstall        Remove ADHD-kit skills, rules, hooks, and binaries from target scope

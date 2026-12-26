@@ -212,7 +212,7 @@ Hosts without hooks (Cursor, Gemini CLI, Copilot): the same rules appear in the 
     - `adhd-brainstorm` — kept from occam-kit (Socratic scoping → decision spec → contract items).
     - `adhd-research` — kept research gate; writes `fact` items with `confidence` + `source`.
     - `adhd-code` — Code pack guidance.
-  - **Phase 2 (v1.1+ — after Code is proven):** `adhd-writing`, `adhd-visual`.
+  - **Phase 2:** `adhd-visual` shipped in v1.1 (see §7.3); `adhd-writing` remains next.
 - Each tool doc includes 1–2 usage examples instead of long prose (A3).
 - `occam-frugal-router` is folded into `adhd` (effort hints); the T0–T3 ladder becomes guidance, not a separate skill.
 
@@ -230,11 +230,11 @@ Scope boundary (Owner Decision): **Phase 1 (v1.0)** builds Core + Code pack only
 - **Continuity verifier:** deterministic pass flags entity facts contradicted by simple patterns (names, ages, numbers, places); a rubric-based fresh reviewer checks the chapter against relevant bible facts (W1). Focus checks on middle chapters, where errors peak.
 - Style guide as pinned constraints.
 
-### 7.3 Visual pack (Phase 2 — designed now so Core schemas stay pack-ready)
-- `design-tokens.json` (colors, type scale, spacing, radii) as pinned constraints.
-- **Token lint** verifier: flags hard-coded colors/sizes in CSS/SCSS/TSX/SVG not in tokens (stdlib regex).
-- **Asset manifest:** path, hash, dimensions (PNG/JPEG/SVG headers read with stdlib), purpose, source/license.
-- Optional screenshot verifier if a browser tool is available in the host; otherwise rubric reviewer on provided images.
+### 7.3 Visual pack (shipped in v1.1)
+- `design-tokens.json` (`colors`, `type_scale`, `spacing`, `radii`) as pinned constraints. `adhd visual init` writes a starter token file, records a pinned constraint, and registers the `visual_tokens` verifier.
+- **Token lint** verifier (`adhd visual lint`): flags hard-coded colors (hex/rgb/hsl) and token-property sizes in CSS/SCSS/TSX/JSX/SVG not in tokens (stdlib regex, zero deps), with `--json` reports and a line-level `visual-ignore` escape hatch.
+- **Asset manifest** (`adhd visual manifest` / `adhd visual verify`): `.adhd/asset-manifest.json` records path, SHA-256, bytes, format, dimensions (PNG/JPEG/GIF/WebP/SVG/ICO parsed with stdlib), and preserves editable `purpose`/`source`/`license` fields across regeneration; `verify` fails on missing, changed, or new unlisted assets and registers `visual_assets`.
+- Optional screenshot verifier remains optional/host-dependent; otherwise use a rubric reviewer on provided images.
 
 ## 8. Eval harness (A1, A11)
 
@@ -272,7 +272,7 @@ Two layers.
 
 **Phase 2 (v1.1+ — after Code is proven):**
 8. Writing pack + writing-continuity live eval tasks.
-9. Visual pack.
+9. Visual pack (shipped in v1.1).
 
 Each step ships with its offline eval passing.
 
