@@ -11,6 +11,8 @@ Usage:
   adhd [--root DIR] recall "<query>" [--limit 8] [--tag "..."] [--format concise|detailed]
   adhd [--root DIR] run [--format concise|detailed] [--max-lines 80] -- <cmd...>
   adhd [--root DIR] log <id> [--grep P] [--lines A-B] [--around 2] [--format concise|detailed]
+  adhd [--root DIR] contract <add|list> ...
+  adhd [--root DIR] check [ID] [--candidates dir1,dir2,...]
   adhd [--root DIR] cite <file> [--strict]
   adhd [--root DIR] migrate
   adhd audit [skills_dir] [--max-startup-tokens 350] [--prefix adhd]
@@ -33,8 +35,10 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
+import contract  # noqa: E402
 import log_reducer  # noqa: E402
 import memory_store  # noqa: E402
+import tamper_guard  # noqa: E402
 import token_budget  # noqa: E402
 
 
@@ -119,7 +123,9 @@ def _cmd_init(root: Path, rest: List[str]) -> int:
     adhd_dir = memory_store.init_workspace(
         root, goal=ns.goal, constraints=ns.constraint, non_goals=ns.non_goal
     )
-    print(f"Initialized ADHD-kit workspace at {adhd_dir}")
+    verifiers = contract.write_default_verifiers(root, adhd_dir)
+    tamper_guard.snapshot_test_files(root, adhd_dir)
+    print(f"Initialized ADHD-kit workspace at {adhd_dir} (verifiers: {', '.join(sorted(verifiers)) or 'none'})")
     return 0
 
 
@@ -251,6 +257,59 @@ def _cmd_log(root: Path, rest: List[str]) -> int:
     return 0
 
 
+def _cmd_contract(root: Path, rest: List[str]) -> int:
+    p = argparse.ArgumentParser(prog="adhd contract")
+    sub = p.add_subparsers(dest="action", required=True)
+    p_add = sub.add_parser("add", help="Add a testable contract item.")
+    p_add.add_argument("--desc", required=True)
+    p_add.add_argument("--verify", action="append", default=[], help="Verifier spec (repeatable).")
+    p_add.add_argument("--effort", choices=contract.VALID_EFFORTS, default="low")
+    p_add.add_argument("--id", dest="item_id", default=None)
+    sub.add_parser("list", help="List contract items.")
+    ns = p.parse_args(rest)
+    adhd_dir = root / ".adhd"
+    if ns.action == "add":
+        item = contract.add_contract_item(
+            adhd_dir, desc=ns.desc, verify=ns.verify, effort=ns.effort, item_id=ns.item_id
+        )
+        print(f"Added contract [{item['id']}] (effort={item['effort']}): {item['desc']}")
+        return 0
+    items = contract.load_contract(adhd_dir)
+    if not items:
+        print("No contract items yet.")
+        return 0
+    for item in items:
+        mark = "PASS" if item.get("passes") else "FAIL"
+        print(f"[{mark}] {item['id']} ({item.get('effort', 'low')}): {item['desc']}")
+    return 0
+
+
+def _cmd_check(root: Path, rest: List[str]) -> int:
+    p = argparse.ArgumentParser(prog="adhd check")
+    p.add_argument("item_id", nargs="?", default=None)
+    p.add_argument("--candidates", default=None, help="Comma-separated candidate directories.")
+    ns = p.parse_args(rest)
+    cands = [Path(c.strip()) for c in ns.candidates.split(",") if c.strip()] if ns.candidates else None
+    rep = contract.run_check(root, root / ".adhd", item_id=ns.item_id, candidates=cands)
+    if "error" in rep:
+        print(f"ERROR: {rep['error']}", file=sys.stderr)
+        return 1
+    if cands:
+        for cand in rep.get("candidates", []):
+            badge = "PASS" if cand["ok"] else "FAIL"
+            print(f"[{badge}] candidate={cand['candidate']}")
+        return 0 if rep["ok"] else 1
+    for item_rep in rep.get("items", []):
+        badge = "PASS" if item_rep["ok"] else "FAIL"
+        print(f"[{badge}] {item_rep['id']}")
+        for r in item_rep.get("runs", []):
+            if r.get("exit_code", 0) != 0 and r.get("text"):
+                sys.stdout.write(str(r["text"]))
+    for viol in rep.get("rule_violations", []):
+        print(f"RULE VIOLATION: {viol}", file=sys.stderr)
+    return 0 if rep["ok"] else 1
+
+
 def _cmd_cite(rest: List[str]) -> int:
     p = argparse.ArgumentParser(prog="adhd cite")
     p.add_argument("file", nargs="?", default=".adhd/research.md")
@@ -307,6 +366,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         return _cmd_run(root, rest)
     if cmd == "log":
         return _cmd_log(root, rest)
+    if cmd == "contract":
+        return _cmd_contract(root, rest)
+    if cmd == "check":
+        return _cmd_check(root, rest)
     if cmd == "cite":
         return _cmd_cite(rest)
     if cmd == "migrate":
