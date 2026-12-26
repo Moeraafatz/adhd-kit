@@ -11,6 +11,7 @@ Usage:
   adhd [--root DIR] recall "<query>" [--limit 8] [--tag "..."] [--format concise|detailed]
   adhd [--root DIR] run [--format concise|detailed] [--max-lines 80] -- <cmd...>
   adhd [--root DIR] log <id> [--grep P] [--lines A-B] [--around 2] [--format concise|detailed]
+  adhd [--root DIR] map [--focus f1,f2] [--budget 1800] [--format concise|detailed]
   adhd [--root DIR] contract <add|list> ...
   adhd [--root DIR] check [ID] [--candidates dir1,dir2,...]
   adhd [--root DIR] deadend --tried "..." --why "..." [--tag "..."]
@@ -45,6 +46,7 @@ import contract  # noqa: E402
 import learning  # noqa: E402
 import log_reducer  # noqa: E402
 import memory_store  # noqa: E402
+import ranked_map  # noqa: E402
 import tamper_guard  # noqa: E402
 import token_budget  # noqa: E402
 
@@ -264,6 +266,21 @@ def _cmd_log(root: Path, rest: List[str]) -> int:
     return 0
 
 
+def _cmd_map(root: Path, rest: List[str]) -> int:
+    p = argparse.ArgumentParser(prog="adhd map")
+    p.add_argument("--focus", default="", help="Comma-separated focus files or directories.")
+    p.add_argument("--budget", type=int, default=1800)
+    p.add_argument("--format", dest="fmt", choices=("concise", "detailed"), default="concise")
+    ns = p.parse_args(rest)
+    focus = [f.strip() for f in ns.focus.split(",") if f.strip()]
+    adhd_dir = root / ".adhd" if (root / ".adhd").is_dir() else None
+    output, _ = ranked_map.generate_ranked_map(
+        root, adhd_dir=adhd_dir, focus_files=focus, budget=ns.budget, fmt=ns.fmt
+    )
+    sys.stdout.write(output)
+    return 0
+
+
 def _cmd_contract(root: Path, rest: List[str]) -> int:
     p = argparse.ArgumentParser(prog="adhd contract")
     sub = p.add_subparsers(dest="action", required=True)
@@ -451,6 +468,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return _cmd_run(root, rest)
     if cmd == "log":
         return _cmd_log(root, rest)
+    if cmd == "map":
+        return _cmd_map(root, rest)
     if cmd == "contract":
         return _cmd_contract(root, rest)
     if cmd == "check":
