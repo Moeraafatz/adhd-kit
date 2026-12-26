@@ -4,10 +4,16 @@
 The coping system for forgetful AI agents (Python 3.9+ stdlib only).
 
 Usage:
-  adhd --version
-  adhd --help
+  adhd [--root DIR] init --goal "..." [--constraint "..."] [--non-goal "..."]
+  adhd [--root DIR] remember --kind <kind> --text "..." [--why "..."] [--anchor path:a-b] [--supersedes ID] [--pinned] [--confidence verified|inferred|unknown] [--source "..."] [--tag "..."]
+  adhd [--root DIR] supersede <OLD_ID> --by <NEW_ID>
+  adhd [--root DIR] stale
+  adhd [--root DIR] recall "<query>" [--limit 8] [--tag "..."] [--format concise|detailed]
+  adhd [--root DIR] cite <file> [--strict]
+  adhd [--root DIR] migrate
   adhd audit [skills_dir] [--max-startup-tokens 350] [--prefix adhd]
   adhd doctor [--root .]
+  adhd --version | --help
 """
 
 from __future__ import annotations
@@ -25,7 +31,15 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
+import memory_store  # noqa: E402
 import token_budget  # noqa: E402
+
+
+def _resolve_root(raw_root: Optional[str]) -> Path:
+    if raw_root:
+        return Path(raw_root).resolve()
+    found = memory_store.find_adhd_root(Path.cwd())
+    return found if found is not None else Path.cwd().resolve()
 
 
 def run_doctor(root: Path) -> int:
@@ -82,14 +96,136 @@ def run_doctor(root: Path) -> int:
     mem_path = adhd_dir / "memory.jsonl"
     contract_path = adhd_dir / "contract.json"
     print(f"State:    {'initialized' if adhd_dir.exists() else 'not initialized'} ({adhd_dir})")
-    print(f"Memory:   {'present' if mem_path.exists() else 'not initialized'} ({mem_path})")
+    if mem_path.exists():
+        items, warnings = memory_store.load_effective_items(adhd_dir)
+        warn_s = f", warnings={len(warnings)}" if warnings else ""
+        print(f"Memory:   present ({len(items)} active items{warn_s})")
+    else:
+        print(f"Memory:   not initialized ({mem_path})")
     print(f"Contract: {'present' if contract_path.exists() else 'not initialized'} ({contract_path})")
     print("-" * 52)
     return 0 if overall_ok else 1
 
 
+def _cmd_init(root: Path, rest: List[str]) -> int:
+    p = argparse.ArgumentParser(prog="adhd init")
+    p.add_argument("--goal", required=True, help="Primary project/session goal.")
+    p.add_argument("--constraint", action="append", default=[], help="Pinned constraint.")
+    p.add_argument("--non-goal", action="append", default=[], help="Explicit non-goal.")
+    ns = p.parse_args(rest)
+    adhd_dir = memory_store.init_workspace(
+        root, goal=ns.goal, constraints=ns.constraint, non_goals=ns.non_goal
+    )
+    print(f"Initialized ADHD-kit workspace at {adhd_dir}")
+    return 0
+
+
+def _cmd_remember(root: Path, rest: List[str]) -> int:
+    p = argparse.ArgumentParser(prog="adhd remember")
+    p.add_argument("--kind", required=True, choices=memory_store.VALID_KINDS)
+    p.add_argument("--text", required=True)
+    p.add_argument("--id", dest="item_id", default=None)
+    p.add_argument("--why", default="")
+    p.add_argument("--anchor", action="append", default=[], help="path or path:start-end")
+    p.add_argument("--supersedes", default=None)
+    p.add_argument("--pinned", action="store_true")
+    p.add_argument("--confidence", default="inferred", choices=memory_store.VALID_CONFIDENCES)
+    p.add_argument("--source", default="")
+    p.add_argument("--tag", action="append", default=[])
+    p.add_argument("--t-valid", default=None)
+    ns = p.parse_args(rest)
+
+    adhd_dir = root / ".adhd"
+    anchors = [memory_store.parse_anchor_spec(root, spec) for spec in ns.anchor]
+    item = memory_store.append_item(
+        adhd_dir,
+        ns.kind,
+        ns.text,
+        item_id=ns.item_id,
+        why=ns.why,
+        anchors=anchors,
+        supersedes=ns.supersedes,
+        pinned=ns.pinned,
+        confidence=ns.confidence,
+        source=ns.source,
+        tags=ns.tag,
+        t_valid=ns.t_valid,
+    )
+    print(f"Remembered [{item['id']}] ({item['kind']}): {item['text']}")
+    return 0
+
+
+def _cmd_supersede(root: Path, rest: List[str]) -> int:
+    p = argparse.ArgumentParser(prog="adhd supersede")
+    p.add_argument("old_id")
+    p.add_argument("--by", required=True)
+    ns = p.parse_args(rest)
+    memory_store.supersede_item(root / ".adhd", ns.old_id, ns.by)
+    print(f"Superseded {ns.old_id} -> {ns.by}")
+    return 0
+
+
+def _cmd_stale(root: Path, rest: List[str]) -> int:
+    p = argparse.ArgumentParser(prog="adhd stale")
+    p.parse_args(rest)
+    stale_ids = memory_store.check_staleness(root, root / ".adhd")
+    if stale_ids:
+        print(f"Marked stale: {', '.join(stale_ids)}")
+    else:
+        print("All anchored items up to date.")
+    return 0
+
+
+def _cmd_recall(root: Path, rest: List[str]) -> int:
+    p = argparse.ArgumentParser(prog="adhd recall")
+    p.add_argument("query")
+    p.add_argument("--limit", type=int, default=8)
+    p.add_argument("--tag", action="append", default=[])
+    p.add_argument("--format", dest="fmt", choices=("concise", "detailed"), default="concise")
+    ns = p.parse_args(rest)
+    adhd_dir = root / ".adhd"
+    all_active, _ = memory_store.load_effective_items(adhd_dir, include_inactive=False)
+    hits = memory_store.recall_bm25(adhd_dir, ns.query, limit=ns.limit, tags=ns.tag)
+    sys.stdout.write(
+        memory_store.format_recall_output(
+            hits, total_candidates=len(all_active), fmt=ns.fmt, limit=ns.limit
+        )
+    )
+    return 0
+
+
+def _cmd_cite(rest: List[str]) -> int:
+    p = argparse.ArgumentParser(prog="adhd cite")
+    p.add_argument("file", nargs="?", default=".adhd/research.md")
+    p.add_argument("--strict", action="store_true")
+    ns = p.parse_args(rest)
+    rep = memory_store.validate_research_table(Path(ns.file), strict=ns.strict)
+    if rep["ok"]:
+        print(f"PASS: {rep['verified_t1_t2']}/{rep['claims_total']} claims verified (T1/T2).")
+        return 0
+    for err in rep["errors"]:
+        print(f"ERROR: {err}", file=sys.stderr)
+    return 1
+
+
+def _cmd_migrate(root: Path, rest: List[str]) -> int:
+    p = argparse.ArgumentParser(prog="adhd migrate")
+    p.parse_args(rest)
+    counts = memory_store.migrate_from_occam(root)
+    print(
+        f"Migrated .occam/state.json -> .adhd/ "
+        f"({counts['memory_items']} memory items, {counts['contract_items']} contract items)."
+    )
+    return 0
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
+    raw_root: Optional[str] = None
+    if len(args) >= 2 and args[0] == "--root":
+        raw_root = args[1]
+        args = args[2:]
+
     if not args or args[0] in {"-h", "--help"}:
         print((__doc__ or "").strip())
         return 0
@@ -98,6 +234,22 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 0
 
     cmd, rest = args[0], args[1:]
+    root = _resolve_root(raw_root)
+
+    if cmd == "init":
+        return _cmd_init(root, rest)
+    if cmd == "remember":
+        return _cmd_remember(root, rest)
+    if cmd == "supersede":
+        return _cmd_supersede(root, rest)
+    if cmd == "stale":
+        return _cmd_stale(root, rest)
+    if cmd == "recall":
+        return _cmd_recall(root, rest)
+    if cmd == "cite":
+        return _cmd_cite(rest)
+    if cmd == "migrate":
+        return _cmd_migrate(root, rest)
     if cmd == "audit":
         if "--max-startup-tokens" not in rest:
             rest = [*rest, "--max-startup-tokens", "350"]
@@ -106,7 +258,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return token_budget.main(rest)
     if cmd == "doctor":
         p = argparse.ArgumentParser(prog="adhd doctor")
-        p.add_argument("--root", default=".", help="Workspace root directory.")
+        p.add_argument("--root", default=str(root), help="Workspace root directory.")
         ns = p.parse_args(rest)
         return run_doctor(Path(ns.root).resolve())
 
