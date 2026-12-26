@@ -65,10 +65,8 @@ def strip_ansi(text: str) -> str:
 
 
 def _is_anchor_line(line: str) -> bool:
-    if any(p.search(line) for p in PASS_NOISE_PATTERNS) and not re.search(
-        r"\b(FAIL|FAILED|ERROR|EXCEPTION)\b", line
-    ):
-        return False
+    # Error anchors always win over pass-noise patterns (e.g. a diagnostic line
+    # that happens to end with "PASSED" must never be dropped).
     return any(pat.search(line) for pat in ERROR_ANCHOR_PATTERNS)
 
 
@@ -276,6 +274,7 @@ def run_tracked(
         {
             "log_id": log_id,
             "cmd": cmd_str,
+            "cmd_key": _normalize_command(cmd),
             "exit_code": exit_code,
             "raw_tokens": reduced["raw_tokens"],
             "reduced_tokens": reduced["reduced_tokens"],
@@ -297,13 +296,27 @@ def run_tracked(
     }
 
 
+PYTHON_BIN_RE = re.compile(r"^python(?:\d+(?:\.\d+)?)?(?:\.exe)?$")
+
+
+def _normalize_command(cmd: Sequence[str]) -> str:
+    """Normalize equivalent Python invocations (binary alias, `-B`) into one key."""
+    tokens = [str(t) for t in cmd]
+    if tokens:
+        base = Path(tokens[0]).name.lower()
+        if PYTHON_BIN_RE.match(base):
+            tokens = ["python"] + [t for t in tokens[1:] if t != "-B"]
+    return " ".join(tokens)
+
+
 def list_open_failures(adhd_dir: Path) -> List[Dict[str, object]]:
     """Return latest failing runs whose command has not subsequently passed."""
     index = _load_logs_index(adhd_dir)
     latest_by_cmd: Dict[str, Dict[str, object]] = {}
     for run in index.get("runs", []):
         if isinstance(run, dict) and run.get("cmd"):
-            latest_by_cmd[str(run["cmd"])] = run
+            key = str(run.get("cmd_key") or _normalize_command(str(run["cmd"]).split()))
+            latest_by_cmd[key] = run
     failures = [r for r in latest_by_cmd.values() if int(r.get("exit_code", 0)) != 0]
     failures.sort(key=lambda r: str(r.get("log_id", "")))
     return failures

@@ -14,6 +14,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
@@ -64,7 +65,7 @@ def detect_verifiers(root: Path) -> Dict[str, Dict[str, object]]:
         else:
             verifiers["tests"] = {
                 "cmd": [sys.executable, "-B", "-m", "unittest", "discover", "-s", "tests", "-v"],
-                "filter_flag": None,
+                "filter_flag": "-k",
             }
 
     if (root / "ruff.toml").exists() or "[tool.ruff" in pyproject_text:
@@ -318,6 +319,9 @@ def _resolve_verifier_cmd(
         return None
     if arg:
         flag = entry.get("filter_flag")
+        if not flag and "unittest" in base_cmd:
+            # unittest discover filters test names with `-k` (not a start dir).
+            flag = "-k"
         if flag:
             return [*base_cmd, str(flag), arg]
         return [*base_cmd, arg]
@@ -383,26 +387,45 @@ def run_check(
     if candidates:
         cand_results: List[Dict[str, object]] = []
         any_passed = False
-        for cpath in candidates:
-            croot = Path(cpath).resolve()
-            c_violations = _run_promoted_rules(croot, adhd_dir)
-            c_ok = len(c_violations) == 0
-            c_runs: List[Dict[str, object]] = []
-            for item in targets:
-                ok_i, runs_i = _run_item_verifiers(croot, adhd_dir, item, verifiers)
-                c_runs.extend(runs_i)
-                if not ok_i:
-                    c_ok = False
-            if c_ok:
-                any_passed = True
-            cand_results.append(
-                {
-                    "candidate": str(cpath),
-                    "ok": c_ok,
-                    "rule_violations": c_violations,
-                    "runs": c_runs,
-                }
-            )
+        # Candidate runs use isolated log directories so failures never pollute
+        # the main workspace's open-failure list.
+        with tempfile.TemporaryDirectory() as cand_tmp:
+            for idx, cpath in enumerate(candidates):
+                croot = Path(cpath).resolve()
+                c_adhd_dir = Path(cand_tmp) / f"cand-{idx}"
+                c_violations = _run_promoted_rules(croot, adhd_dir)
+                c_ok = len(c_violations) == 0
+                c_runs: List[Dict[str, object]] = []
+                if targets:
+                    for item in targets:
+                        ok_i, runs_i = _run_item_verifiers(croot, c_adhd_dir, item, verifiers)
+                        c_runs.extend(runs_i)
+                        if not ok_i:
+                            c_ok = False
+                elif "tests" in verifiers:
+                    res = log_reducer.run_tracked(
+                        c_adhd_dir, [str(x) for x in verifiers["tests"]["cmd"]], cwd=croot
+                    )
+                    c_runs.append(
+                        {
+                            "spec": "tests",
+                            "exit_code": res["exit_code"],
+                            "log_id": res["log_id"],
+                            "text": res["text"],
+                        }
+                    )
+                    if int(res["exit_code"]) != 0:
+                        c_ok = False
+                if c_ok:
+                    any_passed = True
+                cand_results.append(
+                    {
+                        "candidate": str(cpath),
+                        "ok": c_ok,
+                        "rule_violations": c_violations,
+                        "runs": c_runs,
+                    }
+                )
         return {"ok": any_passed, "candidates": cand_results, "rule_violations": []}
 
     rule_violations = _run_promoted_rules(root, adhd_dir)

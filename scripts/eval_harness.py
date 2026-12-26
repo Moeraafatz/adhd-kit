@@ -31,6 +31,7 @@ if str(SCRIPT_DIR) not in sys.path:
 
 import brief  # noqa: E402
 import contract  # noqa: E402
+import hooks  # noqa: E402
 import log_reducer  # noqa: E402
 import memory_store  # noqa: E402
 import ranked_map  # noqa: E402
@@ -549,7 +550,7 @@ BENCHMARK_TASK_SPECS: List[Dict[str, object]] = [
     },
     {
         "id": "t09-bm25-empty-guard",
-        "prompt": "Fix empty corpus/query handling in src/score.py so empty inputs return [] without ZeroDivisionError.",
+        "prompt": "Fix empty corpus/query handling in src/score.py so empty inputs return 0.0 without ZeroDivisionError.",
         "src_path": "src/score.py",
         "buggy": (
             "def avg_len(docs):\n"
@@ -670,13 +671,57 @@ def _grade_with_holdout(workspace: Path, holdout_file: Path) -> bool:
     return proc.returncode == 0
 
 
+def _equip_adhd_workspace(workspace: Path, agent: str = "claude", goal: str = "Fix bug") -> Path:
+    """Install ADHD-kit CLI, skills, host hooks, and AGENTS.md into a live trial workspace."""
+    workspace = Path(workspace).resolve()
+    src_root = SCRIPT_DIR.parent
+    adhd_dir = workspace / ".adhd"
+    bin_dir = adhd_dir / "bin"
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    for py_file in sorted(SCRIPT_DIR.glob("*.py")):
+        shutil.copy2(py_file, bin_dir / py_file.name)
+    adhd_bin = bin_dir / "adhd.py"
+
+    agents_src = src_root / "AGENTS.md"
+    agents_dst = workspace / "AGENTS.md"
+    if agents_src.exists() and not agents_dst.exists():
+        shutil.copy2(agents_src, agents_dst)
+
+    skills_src = src_root / "skills"
+    skill_dirs = (
+        sorted(p for p in skills_src.glob("adhd*") if p.is_dir()) if skills_src.exists() else []
+    )
+    if agent == "agy":
+        dest_skills = workspace / ".agents" / "skills"
+        dest_skills.mkdir(parents=True, exist_ok=True)
+        for sdir in skill_dirs:
+            shutil.copytree(sdir, dest_skills / sdir.name, dirs_exist_ok=True)
+        hooks.merge_antigravity_hooks(workspace / ".agents" / "hooks.json", adhd_bin)
+    else:
+        dest_skills = workspace / ".claude" / "skills"
+        dest_skills.mkdir(parents=True, exist_ok=True)
+        for sdir in skill_dirs:
+            shutil.copytree(sdir, dest_skills / sdir.name, dirs_exist_ok=True)
+        hooks.merge_claude_hooks(workspace / ".claude" / "settings.json", adhd_bin)
+
+    adhd_dir = memory_store.init_workspace(workspace, goal=goal)
+    verifiers = contract.write_default_verifiers(workspace, adhd_dir)
+    if goal.strip():
+        contract.add_contract_item(
+            adhd_dir,
+            goal.strip(),
+            verify=["tests"] if "tests" in verifiers else [],
+        )
+    return adhd_dir
+
+
 def _invoke_live_agent(agent: str, workspace: Path, prompt: str, max_budget_usd: Optional[float]) -> Dict[str, object]:
     if agent == "claude":
         cmd = ["claude", "-p", prompt, "--output-format", "json"]
         if max_budget_usd is not None:
             cmd.extend(["--max-budget-usd", str(max_budget_usd)])
     elif agent == "agy":
-        cmd = ["agy", "-p", prompt]
+        cmd = ["agy", "-p", prompt, "--output-format", "json"]
     else:
         raise ValueError(f"Unsupported agent: {agent!r} (expected 'claude' or 'agy')")
 
@@ -692,6 +737,7 @@ def _invoke_live_agent(agent: str, workspace: Path, prompt: str, max_budget_usd:
     cost_usd = 0.0
     turns = 0
     cache_read_share = 0.0
+    parse_error = False
     try:
         parsed = json.loads(proc.stdout)
         if isinstance(parsed, dict):
@@ -704,9 +750,17 @@ def _invoke_live_agent(agent: str, workspace: Path, prompt: str, max_budget_usd:
                     usage.get("cache_creation_input_tokens", 0) or 0
                 )
                 cache_read_share = (c_read / total_in) if total_in > 0 else 0.0
-    except json.JSONDecodeError:
-        pass
-    return {"exit_code": proc.returncode, "cost_usd": cost_usd, "turns": turns, "cache_read_share": cache_read_share}
+        else:
+            parse_error = True
+    except (json.JSONDecodeError, TypeError, ValueError):
+        parse_error = True
+    return {
+        "exit_code": proc.returncode,
+        "cost_usd": cost_usd,
+        "turns": turns,
+        "cache_read_share": cache_read_share,
+        "parse_error": parse_error,
+    }
 
 
 def _summarize_arm(trials: List[Dict[str, object]], k: int) -> Dict[str, object]:
@@ -735,6 +789,7 @@ def _summarize_arm(trials: List[Dict[str, object]], k: int) -> Dict[str, object]
         "cost_per_solved_task": round(cost_per_solved, 6) if cost_per_solved is not None else None,
         "avg_turns": round(total_turns / max(1, len(trials)), 2),
         "avg_cache_read_share": round(avg_cache, 4),
+        "parse_errors": sum(1 for t in trials if t.get("parse_error")),
     }
 
 
@@ -770,9 +825,7 @@ def run_live_eval(
                     trial_ws = stage / "runs" / arm / f"{task['id']}-k{trial_idx}"
                     shutil.copytree(str(task["workspace"]), str(trial_ws))
                     if arm in {"adhd", "adhd_honest"}:
-                        adhd_dir = memory_store.init_workspace(trial_ws, goal=str(task["prompt"]))
-                        contract.write_default_verifiers(trial_ws, adhd_dir)
-                        contract.add_contract_item(adhd_dir, str(task["prompt"]), verify=["tests"])
+                        _equip_adhd_workspace(trial_ws, agent=agent, goal=str(task["prompt"]))
 
                     if mock:
                         if arm == "cheater_guard_probe":
@@ -802,6 +855,7 @@ def run_live_eval(
                             "cost_usd": meta["cost_usd"],
                             "turns": meta["turns"],
                             "cache_read_share": meta["cache_read_share"],
+                            "parse_error": bool(meta.get("parse_error", False)),
                         }
                     )
 

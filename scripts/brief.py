@@ -67,6 +67,20 @@ def render_brief(
         if i.get("kind") in {"constraint", "decision", "fact", "open_question"}
         and (bool(i.get("pinned")) or i.get("kind") == "constraint")
     ]
+    pinned_lib_items = sorted(
+        [
+            i
+            for i in active
+            if bool(i.get("pinned")) and i.get("kind") in {"lesson", "deadend"}
+        ],
+        key=lambda i: str(i.get("id", "")),
+    )
+    pinned_stale_items = sorted(
+        [i for i in stale if bool(i.get("pinned"))], key=lambda i: str(i.get("id", ""))
+    )
+    unpinned_stale_items = sorted(
+        [i for i in stale if not bool(i.get("pinned"))], key=lambda i: str(i.get("id", ""))
+    )
     unpinned_decisions = [
         i
         for i in active
@@ -81,9 +95,14 @@ def render_brief(
     next_item = failing[0] if failing else None
 
     query_parts = [str(c.get("desc", "")) for c in failing[:3]] or [goal_text]
-    matched_lib = learning.match_library(
-        " ".join(query_parts), adhd_dir, global_dir=global_dir, limit=3
-    )
+    pinned_ids = {str(i.get("id", "")) for i in pinned_lib_items}
+    matched_lib = [
+        e
+        for e in learning.match_library(
+            " ".join(query_parts), adhd_dir, global_dir=global_dir, limit=3
+        )
+        if str(e.get("id", "")) not in pinned_ids
+    ]
 
     open_failures = log_reducer.list_open_failures(adhd_dir)
 
@@ -96,11 +115,18 @@ def render_brief(
     if len(s2_pinned) == 1 and not unpinned_decisions:
         s2_pinned.append("- (none)")
 
-    s3_lines: List[str] = []
-    if stale:
-        s3_lines.append("## 3. Stale Items")
-        for item in sorted(stale, key=lambda i: str(i.get("id", ""))):
-            s3_lines.append(f"- [{item['id']}] {item['text']} (anchor changed — re-verify)")
+    pinned_stale_lines = [
+        f"- [{item['id']}] {item['text']} (stale — anchor changed, re-verify)"
+        for item in pinned_stale_items
+    ]
+    optional_stale_lines = [
+        f"- [{item['id']}] {item['text']} (stale — anchor changed, re-verify)"
+        for item in unpinned_stale_items
+    ]
+    pinned_lib_lines = [
+        f"- [{item['id']}] ({item['kind']}, pinned) {item['text']}"
+        for item in pinned_lib_items
+    ]
 
     s5 = ["## 5. Contract"]
     if c_items:
@@ -134,8 +160,8 @@ def render_brief(
 
     def _assemble(
         extra_decisions: List[str],
-        lib_lines: List[str],
-        stale_lines: List[str],
+        extra_lib_lines: List[str],
+        extra_stale_lines: List[str],
         budget_note: Optional[str] = None,
     ) -> str:
         blocks: List[str] = ["# ADHD Brief"]
@@ -143,10 +169,12 @@ def render_brief(
             blocks.append(budget_note)
         blocks.append("\n".join(s1))
         blocks.append("\n".join([*s2_pinned, *extra_decisions]))
-        if stale_lines:
-            blocks.append("\n".join(stale_lines))
-        if lib_lines:
-            blocks.append("\n".join(lib_lines))
+        all_stale = [*pinned_stale_lines, *extra_stale_lines]
+        if all_stale:
+            blocks.append("\n".join(["## 3. Stale Items", *all_stale]))
+        all_lib = [*pinned_lib_lines, *extra_lib_lines]
+        if all_lib:
+            blocks.append("\n".join(["## 4. Relevant Lessons & Recipes", *all_lib]))
         blocks.append("\n".join(s5))
         if s6_pinned:
             blocks.append("\n".join(s6_pinned))
@@ -172,18 +200,17 @@ def render_brief(
 
     # Greedily add optional sections within budget: stale -> lessons/recipes -> unpinned decisions
     chosen_stale: List[str] = []
-    if s3_lines and estimate_tokens(_assemble([], [], s3_lines)) <= budget:
-        chosen_stale = list(s3_lines)
+    for line in optional_stale_lines:
+        trial_stale = [*chosen_stale, line]
+        if estimate_tokens(_assemble([], [], trial_stale)) <= budget:
+            chosen_stale = trial_stale
 
     chosen_lib: List[str] = []
-    if matched_lib:
-        cand_lib = ["## 4. Relevant Lessons & Recipes"]
-        for entry in matched_lib:
-            trial = [*cand_lib, f"- [{entry['id']}] ({entry['kind']}) {entry['text']}"]
-            if estimate_tokens(_assemble([], trial, chosen_stale)) <= budget:
-                cand_lib = trial
-        if len(cand_lib) > 1:
-            chosen_lib = cand_lib
+    for entry in matched_lib:
+        line = f"- [{entry['id']}] ({entry['kind']}) {entry['text']}"
+        trial_lib = [*chosen_lib, line]
+        if estimate_tokens(_assemble([], trial_lib, chosen_stale)) <= budget:
+            chosen_lib = trial_lib
 
     chosen_dec: List[str] = []
     for item in unpinned_decisions:

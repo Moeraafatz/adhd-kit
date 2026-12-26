@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+import shlex
 import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
@@ -26,7 +27,7 @@ import log_reducer  # noqa: E402
 import memory_store  # noqa: E402
 import tamper_guard  # noqa: E402
 
-COMPOUND_SHELL_RE = re.compile(r"[|;&><`]|&&|\|\||\$\(")
+COMPOUND_SHELL_RE = re.compile(r"[|;&><`]|&&|\|\||\$\(|[\r\n]")
 ALREADY_WRAPPED_RE = re.compile(r"\badhd(?:\.py)?\s+run\b")
 
 TEST_BUILD_PREFIX_RE = re.compile(
@@ -92,12 +93,16 @@ def _resolve_workspace_root(payload: Dict[str, object]) -> Optional[Path]:
 
 
 def _default_adhd_bin(root: Path, adhd_bin: Optional[Path]) -> Path:
-    if adhd_bin is not None:
-        return adhd_bin
     proj = root / ".adhd" / "bin" / "adhd.py"
     if proj.exists():
         return proj
+    if adhd_bin is not None:
+        return adhd_bin
     return SCRIPT_DIR / "adhd.py"
+
+
+def _wrapped_command(bin_path: Path, cmd: str) -> str:
+    return f"python3 {shlex.quote(str(bin_path))} run -- {cmd.strip()}"
 
 
 def _has_open_failure_or_failing_contract(adhd_dir: Path) -> bool:
@@ -219,7 +224,7 @@ def handle_hook_event(
             args = tc.get("args", {}) if isinstance(tc, dict) else {}
             cmd = str(args.get("CommandLine", "")) if isinstance(args, dict) else ""
             if name == "run_command" and is_rewritable_test_command(cmd):
-                wrapped = f'python3 "{bin_path}" run -- {cmd.strip()}'
+                wrapped = _wrapped_command(bin_path, cmd)
                 return 0, json.dumps({"decision": "allow", "overwrite": {"CommandLine": wrapped}})
             return 0, "{}"
 
@@ -229,7 +234,7 @@ def handle_hook_event(
         cmd = str(ti.get("command", "")) if isinstance(ti, dict) else ""
         if tool_name == "Bash" and cmd:
             if is_rewritable_test_command(cmd):
-                wrapped = f'python3 "{bin_path}" run -- {cmd.strip()}'
+                wrapped = _wrapped_command(bin_path, cmd)
                 return 0, json.dumps(
                     {
                         "hookSpecificOutput": {

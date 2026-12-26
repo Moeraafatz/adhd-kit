@@ -54,9 +54,15 @@ SKIP_PATTERNS = [
     re.compile(r"\b(?:it|test|describe)\.skip\s*\("),
     re.compile(r"\bt\.Skip(?:f|Now)?\s*\("),
     re.compile(r"#\s*\[\s*ignore\b"),
+    re.compile(r"\bself\.skip(?:Test)?\s*\("),
+    re.compile(r"\bpytest\.skip\s*\("),
 ]
 
-TAUTOLOGY_RE = re.compile(r"^\s*assert\s+True\b")
+TAUTOLOGY_RE = re.compile(
+    r"^\s*(?:assert\s+True\b|"
+    r"self\.assertTrue\s*\(\s*True\s*\)|"
+    r"self\.assertFalse\s*\(\s*False\s*\))"
+)
 TEST_DEF_RE = re.compile(r"^(\s*)(?:async\s+)?def\s+test_\w+\s*\(")
 RETURN_TRUE_RE = re.compile(r"^\s*return\s+(?:True|true)\b")
 
@@ -148,6 +154,8 @@ def _count_return_true_in_tests(text: str) -> int:
         indent = len(line) - len(line.lstrip())
         m = TEST_DEF_RE.match(line)
         if m:
+            if re.search(r":\s*.*\breturn\s+(?:True|true)\b", line):
+                count += 1
             in_test_indent = len(m.group(1))
             continue
         if in_test_indent is not None:

@@ -197,6 +197,19 @@ def init_workspace(
     if not rules_path.exists():
         rules_path.write_text(json.dumps({"rules": []}, indent=2) + "\n", encoding="utf-8")
 
+    # Establish a check baseline at init so the Stop hook does not block a
+    # read-only session before any files have been edited.
+    try:
+        import contract  # local import avoids module-level coupling/cycles
+
+        fp = contract.compute_workspace_fingerprint(root)
+        (adhd_dir / ".last_check.json").write_text(
+            json.dumps({"timestamp": utc_now(), "fingerprint": fp, "ok": True}, indent=2) + "\n",
+            encoding="utf-8",
+        )
+    except Exception:
+        pass
+
     return adhd_dir
 
 
@@ -525,68 +538,153 @@ def validate_research_table(path: Path, strict: bool = False) -> Dict[str, objec
     }
 
 
-def migrate_from_occam(root: Path) -> Dict[str, int]:
-    """Migrate legacy `.occam/state.json` into `.adhd/memory.jsonl` and `.adhd/contract.json`."""
+def migrate_from_occam(root: Path, *, force: bool = False) -> Dict[str, int]:
+    """Migrate legacy `.occam/state.json` into `.adhd/`, preserving existing data and staying idempotent."""
     root = root.resolve()
     occam_state = root / ".occam" / "state.json"
     if not occam_state.exists():
         raise FileNotFoundError(f"Legacy state not found: {occam_state}")
 
-    data = json.loads(occam_state.read_text(encoding="utf-8"))
+    raw_state = occam_state.read_text(encoding="utf-8")
+    state_digest = hashlib.sha256(raw_state.encode("utf-8")).hexdigest()
+    data = json.loads(raw_state)
     goal = str(data.get("goal", "")).strip() or "Migrated from occam-kit"
     constraints = [str(c) for c in data.get("constraints", [])]
     non_goals = [str(ng) for ng in data.get("non_goals", [])]
-    adhd_dir = init_workspace(root, goal=goal, constraints=constraints, non_goals=non_goals)
 
-    memory_count = 1 + len([c for c in constraints if c.strip()]) + len([n for n in non_goals if n.strip()])
+    adhd_dir = root / ".adhd"
+    marker = adhd_dir / ".occam_migrated.json"
+    if not force and marker.exists():
+        try:
+            prev = json.loads(marker.read_text(encoding="utf-8"))
+            if isinstance(prev, dict) and prev.get("sha256") == state_digest:
+                return {"memory_items": 0, "contract_items": 0}
+        except json.JSONDecodeError:
+            pass
+
+    mem_path = _memory_path(adhd_dir)
+    memory_count = 0
+    if not mem_path.exists():
+        init_workspace(root, goal=goal, constraints=constraints, non_goals=non_goals)
+        memory_count += 1 + len([c for c in constraints if c.strip()]) + len(
+            [n for n in non_goals if n.strip()]
+        )
+    else:
+        (adhd_dir / "logs").mkdir(exist_ok=True)
+        (adhd_dir / "index").mkdir(exist_ok=True)
+        existing_items, _ = load_effective_items(adhd_dir, include_inactive=True)
+        active_items = [i for i in existing_items if i.get("status") == "active"]
+        seen_pairs = {
+            (str(i.get("kind", "")), str(i.get("text", ""))) for i in active_items
+        }
+        has_goal = any(i.get("kind") == "goal" for i in active_items)
+        if not has_goal and goal:
+            append_item(
+                adhd_dir,
+                "goal",
+                goal,
+                pinned=True,
+                confidence="verified",
+                source="owner",
+                tags=["goal"],
+            )
+            seen_pairs.add(("goal", goal))
+            memory_count += 1
+        for c in constraints:
+            text = c.strip()
+            if text and ("constraint", text) not in seen_pairs:
+                append_item(
+                    adhd_dir,
+                    "constraint",
+                    text,
+                    pinned=True,
+                    confidence="verified",
+                    source="owner",
+                    tags=["constraint"],
+                )
+                seen_pairs.add(("constraint", text))
+                memory_count += 1
+        for ng in non_goals:
+            text = ng.strip()
+            full = f"Non-goal: {text}"
+            if text and ("constraint", full) not in seen_pairs:
+                append_item(
+                    adhd_dir,
+                    "constraint",
+                    full,
+                    pinned=True,
+                    confidence="verified",
+                    source="owner",
+                    tags=["non-goal"],
+                )
+                seen_pairs.add(("constraint", full))
+                memory_count += 1
+
+    existing_items, _ = load_effective_items(adhd_dir, include_inactive=True)
+    seen_pairs = {(str(i.get("kind", "")), str(i.get("text", ""))) for i in existing_items}
+    seen_ids = {str(i.get("id", "")) for i in existing_items}
 
     for dec in data.get("decisions", []):
         if not isinstance(dec, dict):
             continue
+        text = str(dec.get("decision", ""))
+        dec_id = str(dec.get("id", "")).strip()
+        if (dec_id and dec_id in seen_ids) or ("decision", text) in seen_pairs:
+            continue
         source = str(dec.get("source", "")).strip()
         conf = "verified" if source else "inferred"
-        append_item(
+        item = append_item(
             adhd_dir,
             "decision",
-            str(dec.get("decision", "")),
-            item_id=str(dec.get("id", "")).strip() or None,
+            text,
+            item_id=dec_id or None,
             why=str(dec.get("reason", "")),
             confidence=conf,
             source=source,
             tags=["migrated"],
         )
+        seen_pairs.add(("decision", text))
+        seen_ids.add(str(item.get("id", "")))
         memory_count += 1
 
     for de in data.get("dead_ends", []):
         if not isinstance(de, dict):
             continue
-        append_item(
+        text = str(de.get("tried", ""))
+        if ("deadend", text) in seen_pairs:
+            continue
+        item = append_item(
             adhd_dir,
             "deadend",
-            str(de.get("tried", "")),
+            text,
             why=str(de.get("why", "")),
             confidence="inferred",
             tags=["migrated", "deadend"],
         )
+        seen_pairs.add(("deadend", text))
+        seen_ids.add(str(item.get("id", "")))
         memory_count += 1
 
-    contract_items: List[Dict[str, object]] = []
-    for idx, step in enumerate(data.get("steps", []), 1):
+    # Preserve existing contract items; append only steps not already described.
+    import contract as _contract  # local import avoids module-level coupling/cycles
+
+    existing_contract = _contract.load_contract(adhd_dir)
+    existing_descs = {str(i.get("desc", "")) for i in existing_contract}
+    contract_count = 0
+    for step in data.get("steps", []):
         if not isinstance(step, dict):
+            continue
+        desc = str(step.get("title", "")).strip()
+        if not desc or desc in existing_descs:
             continue
         tier = str(step.get("tier", "T2")).upper()
         effort = "high" if tier == "T3" else "low"
-        contract_items.append(
-            {
-                "id": f"F{idx}",
-                "desc": str(step.get("title", f"Step {idx}")),
-                "verify": [],
-                "effort": effort,
-                "passes": False,
-                "evidence": None,
-            }
-        )
-    (adhd_dir / "contract.json").write_text(
-        json.dumps({"items": contract_items}, indent=2) + "\n", encoding="utf-8"
+        _contract.add_contract_item(adhd_dir, desc, verify=[], effort=effort)
+        existing_descs.add(desc)
+        contract_count += 1
+
+    marker.write_text(
+        json.dumps({"sha256": state_digest, "migrated_at": utc_now()}, indent=2) + "\n",
+        encoding="utf-8",
     )
-    return {"memory_items": memory_count, "contract_items": len(contract_items)}
+    return {"memory_items": memory_count, "contract_items": contract_count}
