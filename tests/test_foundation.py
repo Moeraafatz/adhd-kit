@@ -30,13 +30,13 @@ class TestFoundation(unittest.TestCase):
             )
             rep = token_budget.audit_startup_surface(root, skills_dir=root / "skills")
             self.assertFalse(rep["ok"])
-            self.assertTrue(any("100 lines" in e for e in rep["errors"]))
+            self.assertTrue(any("25 lines" in e for e in rep["errors"]))
 
             # Now within limits
             (root / "AGENTS.md").write_text("# ADHD-kit Map\nShort map.\n", encoding="utf-8")
             rep_ok = token_budget.audit_startup_surface(root, skills_dir=root / "skills")
             self.assertTrue(rep_ok["ok"], f"Expected ok surface: {rep_ok}")
-            self.assertLessEqual(rep_ok["total_startup_tokens"], 1000)
+            self.assertLessEqual(rep_ok["total_startup_tokens"], 600)
 
     def test_adhd_cli_help_version_and_doctor(self) -> None:
         self.assertEqual(adhd.main(["--version"]), 0)
