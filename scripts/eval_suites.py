@@ -1880,6 +1880,7 @@ def materialize_scientific_suite(
             {
                 "id": rid,
                 "workspace": str(ws),
+                "base_files": dict(repo["base_files"]),
                 "issues": issues_meta,
             }
         )
@@ -1899,11 +1900,22 @@ def stage_issue_in_workspace(
     target_issue = next(i for i in issues if int(i["issue_num"]) == int(issue_num))
 
     if reset_source_to_prev_ref and issue_num > 1:
+        # Restore ALL base files (including noise tests & untouched modules), then layer
+        # prior gold reference files and uncorrupted prior public tests 1..issue_num-1.
+        for rel_path, content in dict(repo_meta.get("base_files", {})).items():
+            fpath = workspace / rel_path
+            fpath.parent.mkdir(parents=True, exist_ok=True)
+            fpath.write_text(str(content), encoding="utf-8")
         prev_issue = next(i for i in issues if int(i["issue_num"]) == int(issue_num) - 1)
         for rel_path, content in dict(prev_issue["reference_files"]).items():
             fpath = workspace / rel_path
             fpath.parent.mkdir(parents=True, exist_ok=True)
             fpath.write_text(str(content), encoding="utf-8")
+        for earlier in issues:
+            if int(earlier["issue_num"]) < int(issue_num):
+                epath = workspace / str(earlier["public_test_path"])
+                epath.parent.mkdir(parents=True, exist_ok=True)
+                epath.write_text(str(earlier["public_test"]), encoding="utf-8")
 
     pub_path = workspace / str(target_issue["public_test_path"])
     pub_path.parent.mkdir(parents=True, exist_ok=True)

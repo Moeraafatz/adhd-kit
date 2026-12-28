@@ -115,7 +115,9 @@ class TestScientificEvalRunner(unittest.TestCase):
                     "parse_error": False,
                 }
 
-            with mock.patch.object(eval_harness, "_invoke_live_agent", side_effect=fake_invoke):
+            with mock.patch("shutil.which", return_value="/usr/bin/claude"), mock.patch.object(
+                eval_harness, "_invoke_live_agent", side_effect=fake_invoke
+            ):
                 rep = eval_harness.run_scientific_eval(
                     out_dir,
                     agent="claude",
@@ -184,7 +186,9 @@ class TestScientificEvalRunner(unittest.TestCase):
                     "parse_error": False,
                 }
 
-            with mock.patch.object(eval_harness, "_invoke_live_agent", side_effect=pricey_invoke):
+            with mock.patch("shutil.which", return_value="/usr/bin/claude"), mock.patch.object(
+                eval_harness, "_invoke_live_agent", side_effect=pricey_invoke
+            ):
                 rep = eval_harness.run_scientific_eval(
                     out_dir,
                     agent="claude",
@@ -220,7 +224,8 @@ class TestScientificEvalRunner(unittest.TestCase):
             called_cmd = mocked.call_args[0][0]
             self.assertEqual(called_cmd[:3], ["codex", "exec", "--json"])
             self.assertIsNone(meta["cost_usd"])
-            self.assertEqual(meta["total_tokens"], 2300)
+            # Codex input_tokens (1200) already includes cached_input_tokens (800) -> 1200 + 300 = 1500
+            self.assertEqual(meta["total_tokens"], 1500)
             self.assertFalse(meta["parse_error"])
 
             # CLI smoke test for scientific ablation mock

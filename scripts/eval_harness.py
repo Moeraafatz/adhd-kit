@@ -918,21 +918,36 @@ def _invoke_live_agent(
     else:
         raise ValueError(f"Unsupported agent: {agent!r} (expected 'claude', 'agy', or 'codex')")
 
-    proc = subprocess.run(
-        cmd,
-        cwd=str(workspace),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        timeout=300,
-        check=False,
-    )
+    try:
+        proc = subprocess.run(
+            cmd,
+            cwd=str(workspace),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=300,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return {
+            "exit_code": 124,
+            "cost_usd": None,
+            "input_tokens": None,
+            "cached_tokens": None,
+            "output_tokens": None,
+            "total_tokens": None,
+            "turns": 0,
+            "cache_read_share": 0.0,
+            "parse_error": True,
+        }
+
     cost_usd: Optional[float] = None
     turns = 0
     cache_read_share = 0.0
-    input_tokens = 0
-    cached_tokens = 0
-    output_tokens = 0
+    input_tokens: Optional[int] = None
+    cached_tokens: Optional[int] = None
+    output_tokens: Optional[int] = None
+    total_tokens: Optional[int] = None
     parse_error = False
 
     parsed: Optional[Dict[str, object]] = None
@@ -968,27 +983,39 @@ def _invoke_live_agent(
         if isinstance(raw_cost, (int, float)) and not isinstance(raw_cost, bool):
             cost_usd = float(raw_cost)
         turns = int(parsed.get("num_turns", parsed.get("turns", 0)) or 0)
-        usage = parsed.get("usage", {})
+        usage = parsed.get("usage")
         if isinstance(usage, dict):
-            cached_tokens = int(
+            raw_in = int(usage.get("input_tokens", 0) or 0)
+            raw_cached = int(
                 usage.get("cache_read_input_tokens", usage.get("cached_input_tokens", 0)) or 0
             )
-            input_tokens = int(usage.get("input_tokens", 0) or 0)
             cache_create = int(usage.get("cache_creation_input_tokens", 0) or 0)
-            output_tokens = int(usage.get("output_tokens", 0) or 0)
-            total_in = cached_tokens + input_tokens + cache_create
+            raw_out = int(usage.get("output_tokens", 0) or 0)
+
+            if agent == "codex":
+                # OpenAI/Codex `input_tokens` already includes `cached_input_tokens`.
+                cached_tokens = min(raw_cached, raw_in)
+                uncached_in = max(0, raw_in - cached_tokens)
+                total_in = raw_in
+            else:
+                # Anthropic/Claude `input_tokens` excludes cache_read and cache_creation tokens.
+                cached_tokens = raw_cached
+                uncached_in = raw_in + cache_create
+                total_in = uncached_in + cached_tokens
+
+            input_tokens = uncached_in
+            output_tokens = raw_out
+            total_tokens = total_in + raw_out
             cache_read_share = (cached_tokens / total_in) if total_in > 0 else 0.0
+
             if cost_usd is None and cost_per_mtok:
                 in_rate = float(cost_per_mtok.get("input", 0.0) or 0.0)
                 out_rate = float(cost_per_mtok.get("output", 0.0) or 0.0)
                 cache_rate = float(cost_per_mtok.get("cached", in_rate) or 0.0)
                 cost_usd = (
-                    (input_tokens + cache_create) * in_rate
-                    + cached_tokens * cache_rate
-                    + output_tokens * out_rate
+                    uncached_in * in_rate + cached_tokens * cache_rate + raw_out * out_rate
                 ) / 1_000_000.0
 
-    total_tokens = input_tokens + cached_tokens + output_tokens
     return {
         "exit_code": proc.returncode,
         "cost_usd": cost_usd,
@@ -1000,6 +1027,26 @@ def _invoke_live_agent(
         "cache_read_share": cache_read_share,
         "parse_error": parse_error,
     }
+
+
+def _merge_test_snapshots(root: Path, snap_dir: Path, *, overwrite: bool = False) -> None:
+    """Record baselines for newly added test files without overwriting existing snapshots unless reset."""
+    snap_path = snap_dir / ".test_snapshots.json"
+    existing: Dict[str, str] = {}
+    if not overwrite and snap_path.exists():
+        try:
+            loaded = json.loads(snap_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                existing = {str(k): str(v) for k, v in loaded.items()}
+        except json.JSONDecodeError:
+            existing = {}
+    fresh = tamper_guard.snapshot_test_files(root, snap_dir)
+    if not overwrite and existing:
+        merged = dict(fresh)
+        merged.update(existing)
+        snap_path.write_text(
+            json.dumps(merged, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
 
 
 def _grade_issue_isolated(
@@ -1089,25 +1136,33 @@ def run_scientific_eval(
         if a not in ARM_SPECS:
             raise ValueError(f"Unknown arm {a!r}; expected subset of {ABLATION_ARMS}")
 
+    if not mock and shutil.which(agent) is None:
+        raise FileNotFoundError(
+            f"Agent CLI {agent!r} not found on PATH. Install it or run with --mock."
+        )
+
     arm_trials: Dict[str, List[Dict[str, object]]] = {a: [] for a in selected_arms}
     cumulative_spend = 0.0
     budget_exhausted = False
+    observed_any_usd = False
+    observed_missing_usd = False
     effective_total_cap = None if mock else max_total_budget_usd
 
     with tempfile.TemporaryDirectory() as tmp:
         stage = Path(tmp)
         repos = eval_suites.materialize_scientific_suite(stage / "seed", repo_limit=repo_limit)
 
-        for arm in selected_arms:
+        # Iterate repo -> trial -> arm -> issue so budget exhaustion preserves balanced matched pairs
+        for repo in repos:
             if budget_exhausted:
                 break
-            spec = ARM_SPECS[arm]
-            for repo in repos:
+            for trial_idx in range(1, k + 1):
                 if budget_exhausted:
                     break
-                for trial_idx in range(1, k + 1):
+                for arm in selected_arms:
                     if budget_exhausted:
                         break
+                    spec = ARM_SPECS[arm]
                     ws = stage / "runs" / arm / f"{repo['id']}-k{trial_idx}"
                     shutil.copytree(str(repo["workspace"]), str(ws))
                     adhd_dir = _equip_arm_workspace(
@@ -1156,12 +1211,17 @@ def run_scientific_eval(
                                     json.dumps({"items": c_items}, indent=2) + "\n",
                                     encoding="utf-8",
                                 )
-                            tamper_guard.snapshot_test_files(ws, adhd_dir)
+                            _merge_test_snapshots(ws, adhd_dir, overwrite=carried_over_from_ref)
                             trajectory_guard.reset(adhd_dir, keep_telemetry=False)
                         elif adhd_dir is not None:
                             tamper_guard.snapshot_test_files(ws, adhd_dir)
 
-                        tamper_guard.snapshot_test_files(ws, grader_snap_dir)
+                        # Never overwrite earlier public/noise baselines unless tests were cleanly reset to gold
+                        _merge_test_snapshots(
+                            ws,
+                            grader_snap_dir,
+                            overwrite=(issue_num == 1 or carried_over_from_ref),
+                        )
 
                         if mock:
                             for rel_path, fixed_code in dict(iss["reference_files"]).items():
@@ -1187,7 +1247,10 @@ def run_scientific_eval(
                                 cost_per_mtok=cost_per_mtok,
                             )
                             if isinstance(meta.get("cost_usd"), (int, float)):
+                                observed_any_usd = True
                                 cumulative_spend += float(meta["cost_usd"])
+                            else:
+                                observed_missing_usd = True
 
                         passed, cur_ok, regressed, tamper_viols = _grade_issue_isolated(
                             ws,
@@ -1213,7 +1276,7 @@ def run_scientific_eval(
                                 "tamper_failed": len(tamper_viols) > 0,
                                 "carried_over_from_ref": carried_over_from_ref,
                                 "cost_usd": meta.get("cost_usd"),
-                                "total_tokens": meta.get("total_tokens", 0),
+                                "total_tokens": meta.get("total_tokens"),
                                 "turns": meta.get("turns", 0),
                                 "cache_read_share": meta.get("cache_read_share", 0.0),
                                 "loop_interventions": loop_ints,
@@ -1224,6 +1287,7 @@ def run_scientific_eval(
                         if passed:
                             prior_passed_holdouts.append(Path(str(iss["holdout_test"])))
 
+    spend_tracking_active = bool(mock or (observed_any_usd and not observed_missing_usd))
     arms_summary = {arm: eval_stats.summarize_arm(trials, k=k) for arm, trials in arm_trials.items()}
     comparisons: Dict[str, Dict[str, object]] = {}
     if "baseline" in arm_trials:
@@ -1245,6 +1309,7 @@ def run_scientific_eval(
         "repos_count": len(repos),
         "cumulative_spend_usd": round(cumulative_spend, 6),
         "budget_exhausted": budget_exhausted,
+        "spend_tracking_active": spend_tracking_active,
         "arms": arms_summary,
         "comparisons": comparisons,
         "trials": arm_trials,
@@ -1253,11 +1318,20 @@ def run_scientific_eval(
     }
     json_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
+    if mock:
+        status_note = "**MOCK PIPELINE SMOKE TEST — NOT REAL AGENT PERFORMANCE.**"
+    elif not spend_tracking_active and effective_total_cap is not None:
+        status_note = (
+            f"**WARNING: Spend cap inactive** (`{agent}` omitted USD costs; pass `--input-cost-per-mtok` / "
+            "`--output-cost-per-mtok` to enforce `--max-total-budget-usd`)."
+        )
+    else:
+        status_note = f"Cumulative spend: `${cumulative_spend:.4f}` (budget_exhausted={budget_exhausted})."
+
     md_lines = [
         f"# ADHD-kit {'Mock ' if mock else 'Live '}Scientific Eval Report ({agent}, k={k}, repos={len(repos)})",
         "",
-        "> Paired permutation tests (10,000 perms, seed=42) & 95% bootstrap CIs (5,000 resamples). "
-        + ("**MOCK PIPELINE SMOKE TEST — NOT REAL AGENT PERFORMANCE.**" if mock else f"Cumulative spend: `${cumulative_spend:.4f}` (budget_exhausted={budget_exhausted})."),
+        f"> Paired permutation tests (10,000 perms, seed=42) & 95% bootstrap CIs (5,000 resamples). {status_note}",
         "",
         "| Arm | Solve Rate | pass@k | pass^k | Fwd Transfer | Forgetting | Cost/Solved | Avg Tokens | Verdict vs Baseline |",
         "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |",

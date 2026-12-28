@@ -432,6 +432,28 @@ def handle_hook_event(
                 )
         return _empty_for(resolved_host)
 
+    if event == "PostToolUseFailure":
+        if bool(cfg["loop_guard"]):
+            cmd, _, cmd_log_id = _extract_command_info(payload, resolved_host, adhd_dir)
+            if cmd:
+                notices = trajectory_guard.record_command(
+                    adhd_dir, cmd, ok=False, log_id=cmd_log_id
+                )
+                notices = list(dict.fromkeys(notices))
+                if notices:
+                    if resolved_host == "antigravity":
+                        _queue_pending_notices(adhd_dir, notices)
+                        return 0, "{}"
+                    return 0, json.dumps(
+                        {
+                            "hookSpecificOutput": {
+                                "hookEventName": "PostToolUseFailure",
+                                "additionalContext": "\n".join(notices),
+                            }
+                        }
+                    )
+        return _empty_for(resolved_host)
+
     if event == "PostToolUse":
         notices: List[str] = []
         edited_paths = _extract_edited_paths(payload, resolved_host)
@@ -600,6 +622,12 @@ def merge_claude_hooks(settings_path: Path, adhd_bin: Path) -> None:
             {
                 "matcher": "Edit|Write|Bash",
                 "hooks": [{"type": "command", "command": f'python3 "{bin_str}" hook --host claude PostToolUse'}],
+            }
+        ],
+        "PostToolUseFailure": [
+            {
+                "matcher": "Bash",
+                "hooks": [{"type": "command", "command": f'python3 "{bin_str}" hook --host claude PostToolUseFailure'}],
             }
         ],
         "PreCompact": [
