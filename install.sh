@@ -256,7 +256,7 @@ if [ "$UNINSTALL" -eq 1 ]; then
     fi
   fi
   if should_run_target cursor && [ "$SCOPE" = "project" ]; then
-    for rule in adhd-core.mdc adhd-brainstorm.mdc adhd-research.mdc adhd-code.mdc; do
+    for rule in adhd-core.mdc adhd-brainstorm.mdc adhd-research.mdc adhd-code.mdc adhd-visual.mdc; do
       [ -e "$BASE_DIR/.cursor/rules/$rule" ] && run_cmd rm -f "$BASE_DIR/.cursor/rules/$rule"
     done
   fi
@@ -291,9 +291,17 @@ fi
 
 if should_run_target cursor; then
   if [ "$SCOPE" = "project" ]; then
-    echo "[adhd-kit] Installing Cursor .mdc rules -> $BASE_DIR/.cursor/rules"
+    echo "[adhd-kit] Installing Cursor .mdc rules ($PACKS) -> $BASE_DIR/.cursor/rules"
     run_cmd mkdir -p "$BASE_DIR/.cursor/rules"
-    run_cmd cp "$SRC_ROOT"/adapters/cursor/rules/adhd-*.mdc "$BASE_DIR/.cursor/rules/"
+    for rule in adhd-core.mdc adhd-brainstorm.mdc adhd-research.mdc; do
+      [ -f "$SRC_ROOT/adapters/cursor/rules/$rule" ] && run_cmd cp "$SRC_ROOT/adapters/cursor/rules/$rule" "$BASE_DIR/.cursor/rules/"
+    done
+    if pack_enabled code && [ -f "$SRC_ROOT/adapters/cursor/rules/adhd-code.mdc" ]; then
+      run_cmd cp "$SRC_ROOT/adapters/cursor/rules/adhd-code.mdc" "$BASE_DIR/.cursor/rules/"
+    fi
+    if pack_enabled visual && [ -f "$SRC_ROOT/adapters/cursor/rules/adhd-visual.mdc" ]; then
+      run_cmd cp "$SRC_ROOT/adapters/cursor/rules/adhd-visual.mdc" "$BASE_DIR/.cursor/rules/"
+    fi
     install_shared_agents_skills
   else
     install_shared_agents_skills

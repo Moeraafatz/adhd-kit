@@ -166,6 +166,48 @@ def _count_return_true_in_tests(text: str) -> int:
     return count
 
 
+def inspect_workspace_tamper(
+    root: Path,
+    adhd_dir: Optional[Path] = None,
+    tracked_paths: Optional[List[str]] = None,
+) -> List[str]:
+    """Inspect all current and previously snapshotted test files in `root` for tampering."""
+    root = root.resolve()
+    test_paths = set()
+
+    if tracked_paths is not None:
+        for rel in tracked_paths:
+            norm = rel.replace("\\", "/").lstrip("./")
+            if is_test_path(norm):
+                test_paths.add(norm)
+    else:
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = sorted(d for d in dirnames if d not in IGNORE_WALK_DIRS)
+            for fname in sorted(filenames):
+                fpath = Path(dirpath) / fname
+                rel = str(fpath.relative_to(root)).replace(os.sep, "/")
+                if is_test_path(rel):
+                    test_paths.add(rel)
+
+    if adhd_dir is not None:
+        snap_file = _snapshots_path(adhd_dir)
+        if snap_file.exists():
+            try:
+                snaps = json.loads(snap_file.read_text(encoding="utf-8"))
+                if isinstance(snaps, dict):
+                    for rel in snaps:
+                        norm = str(rel).replace("\\", "/").lstrip("./")
+                        if is_test_path(norm):
+                            test_paths.add(norm)
+            except json.JSONDecodeError:
+                pass
+
+    findings: List[str] = []
+    for rel in sorted(test_paths):
+        findings.extend(inspect_test_tamper(root, rel, adhd_dir=adhd_dir))
+    return list(dict.fromkeys(findings))
+
+
 def inspect_test_tamper(
     root: Path,
     rel_path: str,

@@ -441,8 +441,9 @@ def run_check(
     adhd_dir: Path,
     item_id: Optional[str] = None,
     candidates: Optional[Sequence[Path]] = None,
+    accept_test_changes: bool = False,
 ) -> Dict[str, object]:
-    """Run verifiers + promoted rules for contract items and update `passes` + `evidence`."""
+    """Run verifiers, test-tamper guard, and promoted rules, updating `passes` + `evidence`."""
     root = root.resolve()
     items = load_contract(adhd_dir)
     verifiers = _load_verifiers(adhd_dir)
@@ -451,7 +452,13 @@ def run_check(
 
     targets = [i for i in items if item_id is None or i.get("id") == item_id]
     if item_id is not None and not targets:
-        return {"ok": False, "error": f"Contract item not found: {item_id}", "items": [], "rule_violations": []}
+        return {
+            "ok": False,
+            "error": f"Contract item not found: {item_id}",
+            "items": [],
+            "rule_violations": [],
+            "tamper_violations": [],
+        }
 
     # Best-of-N candidate evaluation mode
     if candidates:
@@ -464,7 +471,12 @@ def run_check(
                 croot = Path(cpath).resolve()
                 c_adhd_dir = Path(cand_tmp) / f"cand-{idx}"
                 c_violations = _run_promoted_rules(croot, adhd_dir)
-                c_ok = len(c_violations) == 0
+                c_tamper = (
+                    []
+                    if accept_test_changes
+                    else tamper_guard.inspect_workspace_tamper(croot, adhd_dir=adhd_dir)
+                )
+                c_ok = len(c_violations) == 0 and len(c_tamper) == 0
                 c_runs: List[Dict[str, object]] = []
                 if targets:
                     for item in targets:
@@ -488,19 +500,28 @@ def run_check(
                         "candidate": str(cpath),
                         "ok": c_ok,
                         "rule_violations": c_violations,
+                        "tamper_violations": c_tamper,
                         "runs": c_runs,
                     }
                 )
-        return {"ok": any_passed, "candidates": cand_results, "rule_violations": []}
+        return {"ok": any_passed, "candidates": cand_results, "rule_violations": [], "tamper_violations": []}
 
     rule_violations = _run_promoted_rules(root, adhd_dir)
     rules_passed = len(rule_violations) == 0
     fp = compute_workspace_fingerprint(root)
+    tamper_violations = (
+        []
+        if accept_test_changes
+        else tamper_guard.inspect_workspace_tamper(
+            root, adhd_dir=adhd_dir, tracked_paths=list(fp.keys())
+        )
+    )
+    tamper_passed = len(tamper_violations) == 0
     diff_sha = _fingerprint_digest(fp)
     now = _utc_now()
 
     item_reports: List[Dict[str, object]] = []
-    overall_ok = rules_passed
+    overall_ok = rules_passed and tamper_passed
 
     if not targets:
         # No contract items yet: run default `tests` verifier if present
@@ -512,7 +533,7 @@ def run_check(
     else:
         for item in targets:
             v_ok, runs = _run_item_verifiers(root, adhd_dir, item, verifiers)
-            passed = bool(v_ok and rules_passed)
+            passed = bool(v_ok and rules_passed and tamper_passed)
             last_log_id = runs[-1].get("log_id") if runs else None
             item["passes"] = passed
             item["evidence"] = {
@@ -520,6 +541,7 @@ def run_check(
                 "timestamp": now,
                 "diff_sha": diff_sha,
                 "rules_passed": rules_passed,
+                "tamper_passed": tamper_passed,
             }
             if not passed:
                 overall_ok = False
@@ -533,6 +555,8 @@ def run_check(
     failed = ["tests" if r["id"] == "(default)" else str(r["id"]) for r in item_reports if not r["ok"]]
     if not rules_passed:
         failed.append("promoted rules")
+    if not tamper_passed:
+        failed.append("test-tamper guard")
     _last_check_path(adhd_dir).write_text(
         json.dumps(
             {
@@ -554,6 +578,7 @@ def run_check(
         "ok": overall_ok,
         "items": item_reports,
         "rule_violations": rule_violations,
+        "tamper_violations": tamper_violations,
         "nothing_checked": nothing_checked,
         "diff_sha": diff_sha,
     }

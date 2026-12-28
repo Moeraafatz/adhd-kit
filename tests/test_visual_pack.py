@@ -404,10 +404,10 @@ class TestVisualManifest(unittest.TestCase):
 
 class TestVisualPackaging(unittest.TestCase):
     def test_version_skill_surface_and_installer_packs(self) -> None:
-        self.assertEqual(adhd.VERSION, "1.1.0")
+        self.assertEqual(adhd.VERSION, "1.2.0")
         rc, out, _ = _run_cli(["--version"])
         self.assertEqual(rc, 0)
-        self.assertIn("1.1.0", out)
+        self.assertIn("1.2.0", out)
 
         surface = token_budget.audit_startup_surface(REPO_ROOT, skills_dir=REPO_ROOT / "skills")
         self.assertTrue(surface["ok"], surface)
@@ -444,6 +444,8 @@ class TestVisualPackaging(unittest.TestCase):
             self.assertTrue((project / ".claude" / "skills" / "adhd-visual" / "SKILL.md").exists())
             self.assertTrue((project / ".agents" / "skills" / "adhd-visual" / "SKILL.md").exists())
             self.assertFalse((project / ".claude" / "skills" / "adhd-code").exists())
+            self.assertTrue((project / ".cursor" / "rules" / "adhd-visual.mdc").exists())
+            self.assertFalse((project / ".cursor" / "rules" / "adhd-code.mdc").exists())
             self.assertTrue((project / ".adhd" / "bin" / "visual_pack.py").exists())
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -469,6 +471,29 @@ class TestVisualPackaging(unittest.TestCase):
             self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
             self.assertTrue((project / ".claude" / "skills" / "adhd-code" / "SKILL.md").exists())
             self.assertTrue((project / ".claude" / "skills" / "adhd-visual" / "SKILL.md").exists())
+            self.assertTrue((project / ".cursor" / "rules" / "adhd-code.mdc").exists())
+            self.assertTrue((project / ".cursor" / "rules" / "adhd-visual.mdc").exists())
+
+            uninst = subprocess.run(
+                [
+                    "bash",
+                    str(REPO_ROOT / "install.sh"),
+                    "--target",
+                    "cursor",
+                    "--scope",
+                    "project",
+                    "--dir",
+                    str(project),
+                    "--uninstall",
+                ],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(uninst.returncode, 0, uninst.stdout + uninst.stderr)
+            self.assertFalse((project / ".cursor" / "rules" / "adhd-visual.mdc").exists())
+            self.assertFalse((project / ".cursor" / "rules" / "adhd-code.mdc").exists())
 
 
 if __name__ == "__main__":

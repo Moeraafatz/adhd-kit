@@ -4,7 +4,7 @@ description: Core ADHD-kit agent loop combining append-only memory, deterministi
 license: MIT
 metadata:
   author: Moeraafatz
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # ADHD-kit — Core Execution Loop

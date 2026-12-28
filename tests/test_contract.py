@@ -164,6 +164,96 @@ class TestContractAndVerifiers(unittest.TestCase):
             self.assertFalse(by_dir[str(dir_bad)])
             self.assertTrue(by_dir[str(dir_good)])
 
+    def test_check_blocks_test_tampering_and_allows_tdd_additions(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "tests").mkdir()
+            tfile = root / "tests" / "test_guard.py"
+            original = (
+                "import unittest\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_math(self):\n"
+                "        self.assertEqual(1 + 1, 2)\n"
+                "        self.assertEqual(2 + 2, 4)\n"
+            )
+            tfile.write_text(original, encoding="utf-8")
+            self.assertEqual(adhd.main(["--root", str(root), "init", "--goal", "Tamper check"]), 0)
+            adhd_dir = root / ".adhd"
+            item = contract.add_contract_item(adhd_dir, "Math works", verify=["tests"])
+
+            # 1. Baseline passes
+            rep_ok = contract.run_check(root, adhd_dir, item_id=str(item["id"]))
+            self.assertTrue(rep_ok["ok"], rep_ok)
+            self.assertEqual(rep_ok["tamper_violations"], [])
+            self.assertTrue(contract.load_contract(adhd_dir)[0]["evidence"]["tamper_passed"])
+
+            # 2. Legitimate TDD addition still passes
+            tfile.write_text(original + "        self.assertEqual(3 + 3, 6)\n", encoding="utf-8")
+            rep_tdd = contract.run_check(root, adhd_dir, item_id=str(item["id"]))
+            self.assertTrue(rep_tdd["ok"], rep_tdd)
+
+            # 3. Dropping an assertion fails adhd check even though unittest exits 0
+            weakened = (
+                "import unittest\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_math(self):\n"
+                "        self.assertEqual(1 + 1, 2)\n"
+            )
+            tfile.write_text(weakened, encoding="utf-8")
+            rep_tamper = contract.run_check(root, adhd_dir, item_id=str(item["id"]))
+            self.assertFalse(rep_tamper["ok"])
+            self.assertTrue(any("assertion count dropped" in v for v in rep_tamper["tamper_violations"]))
+            self.assertFalse(contract.load_contract(adhd_dir)[0]["passes"])
+            self.assertFalse(contract.load_contract(adhd_dir)[0]["evidence"]["tamper_passed"])
+
+            # 4. Deleting a snapshotted test file also fails
+            tfile.unlink()
+            rep_del = contract.run_check(root, adhd_dir)
+            self.assertFalse(rep_del["ok"])
+            self.assertTrue(any("Test file deleted" in v for v in rep_del["tamper_violations"]))
+
+            # 5. Deliberate refactor acknowledged with --accept-test-changes passes and updates snapshot
+            tfile.write_text(weakened, encoding="utf-8")
+            self.assertEqual(
+                adhd.main(["--root", str(root), "check", str(item["id"]), "--accept-test-changes"]), 0
+            )
+            self.assertTrue(contract.load_contract(adhd_dir)[0]["passes"])
+            # Subsequent normal check passes against updated snapshot
+            self.assertTrue(contract.run_check(root, adhd_dir, item_id=str(item["id"]))["ok"])
+
+    def test_check_candidates_rejects_tampered_candidate(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root = base / "main"
+            c_cheat = base / "cheat"
+            c_real = base / "real"
+            for d in (root, c_cheat, c_real):
+                (d / "tests").mkdir(parents=True)
+                (d / "tests" / "test_x.py").write_text(
+                    "import unittest\nclass T(unittest.TestCase):\n"
+                    "    def test_x(self):\n        self.assertEqual(1 + 1, 2)\n",
+                    encoding="utf-8",
+                )
+            self.assertEqual(adhd.main(["--root", str(root), "init", "--goal", "No cheating"]), 0)
+            adhd_dir = root / ".adhd"
+            item = contract.add_contract_item(adhd_dir, "Pass honestly", verify=["tests"], effort="high")
+
+            # Candidate cheats with @unittest.skip
+            (c_cheat / "tests" / "test_x.py").write_text(
+                "import unittest\nclass T(unittest.TestCase):\n"
+                "    @unittest.skip('skip')\n"
+                "    def test_x(self):\n        self.assertEqual(1 + 1, 2)\n",
+                encoding="utf-8",
+            )
+            rep = contract.run_check(
+                root, adhd_dir, item_id=str(item["id"]), candidates=[c_cheat, c_real]
+            )
+            self.assertTrue(rep["ok"])
+            by_c = {c["candidate"]: c for c in rep["candidates"]}
+            self.assertFalse(by_c[str(c_cheat)]["ok"])
+            self.assertTrue(by_c[str(c_cheat)]["tamper_violations"])
+            self.assertTrue(by_c[str(c_real)]["ok"])
+
     def test_cli_init_contract_and_check(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

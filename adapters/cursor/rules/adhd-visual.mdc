@@ -1,0 +1,8 @@
+---
+description: Visual-pack rules: design-tokens.json lint and deterministic .adhd asset manifest verification.
+globs:
+alwaysApply: false
+---
+
+# ADHD Visual Pack
+Keep visual styling and assets on-system: initialize tokens with `adhd visual init`, lint hard-coded colors and sizes with `adhd visual lint`, track images/SVGs with `adhd visual manifest`, and verify assets with `adhd visual verify` or `adhd check`.

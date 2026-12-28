@@ -13,7 +13,7 @@ Usage:
   adhd [--root DIR] log <id> [--grep P] [--lines A-B] [--around 2] [--format concise|detailed]
   adhd [--root DIR] map [--focus f1,f2] [--budget 1800] [--format concise|detailed]
   adhd [--root DIR] contract <add|list> ...
-  adhd [--root DIR] check [ID] [--candidates dir1,dir2,...]
+  adhd [--root DIR] check [ID] [--candidates dir1,dir2,...] [--accept-test-changes]
   adhd [--root DIR] deadend --tried "..." --why "..." [--tag "..."]
   adhd [--root DIR] lesson --text "..." [--why "..."] [--tag "..."] [--global]
   adhd [--root DIR] recipe <save|list> ...
@@ -39,7 +39,7 @@ import sys
 from pathlib import Path
 from typing import List, Optional
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
@@ -323,9 +323,20 @@ def _cmd_check(root: Path, rest: List[str]) -> int:
     p = argparse.ArgumentParser(prog="adhd check")
     p.add_argument("item_id", nargs="?", default=None)
     p.add_argument("--candidates", default=None, help="Comma-separated candidate directories.")
+    p.add_argument(
+        "--accept-test-changes",
+        action="store_true",
+        help="Acknowledge deliberate test removals/skips and refresh test snapshots on pass.",
+    )
     ns = p.parse_args(rest)
     cands = [Path(c.strip()) for c in ns.candidates.split(",") if c.strip()] if ns.candidates else None
-    rep = contract.run_check(root, root / ".adhd", item_id=ns.item_id, candidates=cands)
+    rep = contract.run_check(
+        root,
+        root / ".adhd",
+        item_id=ns.item_id,
+        candidates=cands,
+        accept_test_changes=ns.accept_test_changes,
+    )
     if "error" in rep:
         print(f"ERROR: {rep['error']}", file=sys.stderr)
         return 1
@@ -333,6 +344,8 @@ def _cmd_check(root: Path, rest: List[str]) -> int:
         for cand in rep.get("candidates", []):
             badge = "PASS" if cand["ok"] else "FAIL"
             print(f"[{badge}] candidate={cand['candidate']}")
+            for viol in cand.get("tamper_violations", []):
+                print(f"TAMPER VIOLATION ({cand['candidate']}): {viol}", file=sys.stderr)
         return 0 if rep["ok"] else 1
     for item_rep in rep.get("items", []):
         badge = "PASS" if item_rep["ok"] else "FAIL"
@@ -342,6 +355,8 @@ def _cmd_check(root: Path, rest: List[str]) -> int:
                 sys.stdout.write(str(r["text"]))
     for viol in rep.get("rule_violations", []):
         print(f"RULE VIOLATION: {viol}", file=sys.stderr)
+    for viol in rep.get("tamper_violations", []):
+        print(f"TAMPER VIOLATION: {viol}", file=sys.stderr)
     if rep.get("nothing_checked"):
         print(
             "NOTHING CHECKED: there are no contract items and no tests were found. Add an item with "
