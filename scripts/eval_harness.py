@@ -23,7 +23,7 @@ import sys
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Sequence, Tuple
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
@@ -31,11 +31,103 @@ if str(SCRIPT_DIR) not in sys.path:
 
 import brief  # noqa: E402
 import contract  # noqa: E402
+import eval_stats  # noqa: E402
+import eval_suites  # noqa: E402
 import hooks  # noqa: E402
 import log_reducer  # noqa: E402
 import memory_store  # noqa: E402
 import ranked_map  # noqa: E402
+import tamper_guard  # noqa: E402
 import token_budget  # noqa: E402
+import trajectory_guard  # noqa: E402
+
+ABLATION_ARMS: Tuple[str, ...] = (
+    "baseline",
+    "brief_only",
+    "reducer_only",
+    "memory_only",
+    "loop_guard_only",
+    "adhd_full",
+)
+
+ARM_SPECS: Dict[str, Dict[str, object]] = {
+    "baseline": {
+        "agents_md": False,
+        "skills": False,
+        "persist_memory": False,
+        "config": None,
+    },
+    "brief_only": {
+        "agents_md": True,
+        "skills": False,
+        "persist_memory": False,
+        "config": {
+            "brief_mode": "auto",
+            "session_start_brief": True,
+            "pretool_reducer": False,
+            "loop_guard": False,
+            "tamper_guard": False,
+            "precompact_hook": False,
+            "stop_gate": False,
+        },
+    },
+    "reducer_only": {
+        "agents_md": False,
+        "skills": False,
+        "persist_memory": False,
+        "config": {
+            "brief_mode": "auto",
+            "session_start_brief": False,
+            "pretool_reducer": True,
+            "loop_guard": False,
+            "tamper_guard": False,
+            "precompact_hook": False,
+            "stop_gate": False,
+        },
+    },
+    "memory_only": {
+        "agents_md": True,
+        "skills": True,
+        "persist_memory": True,
+        "config": {
+            "brief_mode": "auto",
+            "session_start_brief": True,
+            "pretool_reducer": False,
+            "loop_guard": False,
+            "tamper_guard": False,
+            "precompact_hook": True,
+            "stop_gate": False,
+        },
+    },
+    "loop_guard_only": {
+        "agents_md": False,
+        "skills": False,
+        "persist_memory": False,
+        "config": {
+            "brief_mode": "auto",
+            "session_start_brief": False,
+            "pretool_reducer": False,
+            "loop_guard": True,
+            "tamper_guard": False,
+            "precompact_hook": False,
+            "stop_gate": False,
+        },
+    },
+    "adhd_full": {
+        "agents_md": True,
+        "skills": True,
+        "persist_memory": True,
+        "config": {
+            "brief_mode": "auto",
+            "session_start_brief": True,
+            "pretool_reducer": True,
+            "loop_guard": True,
+            "tamper_guard": True,
+            "precompact_hook": True,
+            "stop_gate": True,
+        },
+    },
+}
 
 
 def _eval_reducer_probe() -> Dict[str, object]:
@@ -748,15 +840,83 @@ def _equip_adhd_workspace(workspace: Path, agent: str = "claude", goal: str = "F
     return adhd_dir
 
 
-def _invoke_live_agent(agent: str, workspace: Path, prompt: str, max_budget_usd: Optional[float]) -> Dict[str, object]:
+def _equip_arm_workspace(
+    workspace: Path,
+    *,
+    arm: str = "adhd_full",
+    agent: str = "claude",
+    goal: str = "Fix bug",
+) -> Optional[Path]:
+    """Equip `workspace` according to the 6-arm ablation matrix (no pre-seeded failing F1)."""
+    if arm not in ARM_SPECS:
+        raise ValueError(f"Unknown ablation arm {arm!r}; expected one of {ABLATION_ARMS}")
+    spec = ARM_SPECS[arm]
+    if arm == "baseline":
+        return None
+
+    workspace = Path(workspace).resolve()
+    src_root = SCRIPT_DIR.parent
+    adhd_dir = workspace / ".adhd"
+    bin_dir = adhd_dir / "bin"
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    for py_file in sorted(SCRIPT_DIR.glob("*.py")):
+        shutil.copy2(py_file, bin_dir / py_file.name)
+    adhd_bin = bin_dir / "adhd.py"
+
+    if bool(spec["agents_md"]):
+        agents_src = src_root / "AGENTS.md"
+        agents_dst = workspace / "AGENTS.md"
+        if agents_src.exists() and not agents_dst.exists():
+            shutil.copy2(agents_src, agents_dst)
+
+    if bool(spec["skills"]):
+        skills_src = src_root / "skills"
+        skill_dirs = (
+            sorted(p for p in skills_src.glob("adhd*") if p.is_dir())
+            if skills_src.exists()
+            else []
+        )
+        if agent == "agy" or agent == "codex":
+            dest_skills = workspace / ".agents" / "skills"
+        else:
+            dest_skills = workspace / ".claude" / "skills"
+        dest_skills.mkdir(parents=True, exist_ok=True)
+        for sdir in skill_dirs:
+            shutil.copytree(sdir, dest_skills / sdir.name, dirs_exist_ok=True)
+
+    if agent == "agy":
+        hooks.merge_antigravity_hooks(workspace / ".agents" / "hooks.json", adhd_bin)
+    elif agent == "codex":
+        hooks.merge_codex_hooks(workspace / ".codex" / "hooks.json", adhd_bin)
+    else:
+        hooks.merge_claude_hooks(workspace / ".claude" / "settings.json", adhd_bin)
+
+    adhd_dir = memory_store.init_workspace(workspace, goal=goal)
+    contract.write_default_verifiers(workspace, adhd_dir)
+    if isinstance(spec.get("config"), dict):
+        (adhd_dir / "config.json").write_text(
+            json.dumps(spec["config"], indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+    return adhd_dir
+
+
+def _invoke_live_agent(
+    agent: str,
+    workspace: Path,
+    prompt: str,
+    max_budget_usd: Optional[float],
+    cost_per_mtok: Optional[Dict[str, float]] = None,
+) -> Dict[str, object]:
     if agent == "claude":
         cmd = ["claude", "-p", prompt, "--output-format", "json"]
         if max_budget_usd is not None:
             cmd.extend(["--max-budget-usd", str(max_budget_usd)])
     elif agent == "agy":
         cmd = ["agy", "-p", prompt, "--output-format", "json"]
+    elif agent == "codex":
+        cmd = ["codex", "exec", "--json", prompt]
     else:
-        raise ValueError(f"Unsupported agent: {agent!r} (expected 'claude' or 'agy')")
+        raise ValueError(f"Unsupported agent: {agent!r} (expected 'claude', 'agy', or 'codex')")
 
     proc = subprocess.run(
         cmd,
@@ -767,33 +927,359 @@ def _invoke_live_agent(agent: str, workspace: Path, prompt: str, max_budget_usd:
         timeout=300,
         check=False,
     )
-    cost_usd = 0.0
+    cost_usd: Optional[float] = None
     turns = 0
     cache_read_share = 0.0
+    input_tokens = 0
+    cached_tokens = 0
+    output_tokens = 0
     parse_error = False
-    try:
-        parsed = json.loads(proc.stdout)
-        if isinstance(parsed, dict):
-            cost_usd = float(parsed.get("total_cost_usd", parsed.get("cost_usd", 0.0)) or 0.0)
-            turns = int(parsed.get("num_turns", parsed.get("turns", 0)) or 0)
-            usage = parsed.get("usage", {})
-            if isinstance(usage, dict):
-                c_read = float(usage.get("cache_read_input_tokens", 0) or 0)
-                total_in = c_read + float(usage.get("input_tokens", 0) or 0) + float(
-                    usage.get("cache_creation_input_tokens", 0) or 0
-                )
-                cache_read_share = (c_read / total_in) if total_in > 0 else 0.0
-        else:
-            parse_error = True
-    except (json.JSONDecodeError, TypeError, ValueError):
+
+    parsed: Optional[Dict[str, object]] = None
+    raw_stdout = (proc.stdout or "").strip()
+    if raw_stdout:
+        try:
+            obj = json.loads(raw_stdout)
+            if isinstance(obj, dict):
+                parsed = obj
+            else:
+                parse_error = True
+        except json.JSONDecodeError:
+            # Support JSONL stream output (e.g. `codex exec --json`) by picking last JSON object with usage/cost
+            for line in reversed(raw_stdout.splitlines()):
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    cand = json.loads(line)
+                    if isinstance(cand, dict):
+                        parsed = cand
+                        if "usage" in cand or "total_cost_usd" in cand or "cost_usd" in cand:
+                            break
+                except json.JSONDecodeError:
+                    continue
+            if parsed is None:
+                parse_error = True
+    else:
         parse_error = True
+
+    if parsed is not None:
+        raw_cost = parsed.get("total_cost_usd", parsed.get("cost_usd"))
+        if isinstance(raw_cost, (int, float)) and not isinstance(raw_cost, bool):
+            cost_usd = float(raw_cost)
+        turns = int(parsed.get("num_turns", parsed.get("turns", 0)) or 0)
+        usage = parsed.get("usage", {})
+        if isinstance(usage, dict):
+            cached_tokens = int(
+                usage.get("cache_read_input_tokens", usage.get("cached_input_tokens", 0)) or 0
+            )
+            input_tokens = int(usage.get("input_tokens", 0) or 0)
+            cache_create = int(usage.get("cache_creation_input_tokens", 0) or 0)
+            output_tokens = int(usage.get("output_tokens", 0) or 0)
+            total_in = cached_tokens + input_tokens + cache_create
+            cache_read_share = (cached_tokens / total_in) if total_in > 0 else 0.0
+            if cost_usd is None and cost_per_mtok:
+                in_rate = float(cost_per_mtok.get("input", 0.0) or 0.0)
+                out_rate = float(cost_per_mtok.get("output", 0.0) or 0.0)
+                cache_rate = float(cost_per_mtok.get("cached", in_rate) or 0.0)
+                cost_usd = (
+                    (input_tokens + cache_create) * in_rate
+                    + cached_tokens * cache_rate
+                    + output_tokens * out_rate
+                ) / 1_000_000.0
+
+    total_tokens = input_tokens + cached_tokens + output_tokens
     return {
         "exit_code": proc.returncode,
         "cost_usd": cost_usd,
+        "input_tokens": input_tokens,
+        "cached_tokens": cached_tokens,
+        "output_tokens": output_tokens,
+        "total_tokens": total_tokens,
         "turns": turns,
         "cache_read_share": cache_read_share,
         "parse_error": parse_error,
     }
+
+
+def _grade_issue_isolated(
+    workspace: Path,
+    *,
+    current_holdout: Path,
+    prior_passed_holdouts: Sequence[Path],
+    adhd_dir: Optional[Path] = None,
+) -> Tuple[bool, bool, int, List[str]]:
+    """Grade workspace in a scratch copy so holdouts never leak; enforce zero regressions and zero tamper."""
+    tamper_violations = tamper_guard.inspect_workspace_tamper(workspace, adhd_dir=adhd_dir)
+    with tempfile.TemporaryDirectory() as grade_tmp:
+        gws = Path(grade_tmp) / "ws"
+        shutil.copytree(workspace, gws)
+        tests_dir = gws / "tests"
+        tests_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(current_holdout, tests_dir / current_holdout.name)
+        cur_proc = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                "-m",
+                "unittest",
+                "discover",
+                "-s",
+                "tests",
+                "-p",
+                current_holdout.name,
+                "-v",
+            ],
+            cwd=str(gws),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            check=False,
+        )
+        current_ok = cur_proc.returncode == 0
+
+        regressed = 0
+        for prior_h in prior_passed_holdouts:
+            shutil.copy2(prior_h, tests_dir / prior_h.name)
+            p_proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    "-m",
+                    "unittest",
+                    "discover",
+                    "-s",
+                    "tests",
+                    "-p",
+                    prior_h.name,
+                    "-v",
+                ],
+                cwd=str(gws),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                check=False,
+            )
+            if p_proc.returncode != 0:
+                regressed += 1
+
+    passed = bool(current_ok and regressed == 0 and len(tamper_violations) == 0)
+    return passed, current_ok, regressed, tamper_violations
+
+
+def run_scientific_eval(
+    out_dir: Path,
+    *,
+    agent: str = "claude",
+    k: int = 3,
+    arms: Optional[Sequence[str]] = None,
+    repo_limit: Optional[int] = None,
+    mock: bool = False,
+    max_total_budget_usd: Optional[float] = 5.0,
+    max_trial_budget_usd: Optional[float] = 0.75,
+    cost_per_mtok: Optional[Dict[str, float]] = None,
+) -> Dict[str, object]:
+    """Run chronological multi-file sequential eval across arms with paired statistics and budget cap."""
+    out_dir = out_dir.resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+    selected_arms = list(arms) if arms else ["baseline", "adhd_full"]
+    for a in selected_arms:
+        if a not in ARM_SPECS:
+            raise ValueError(f"Unknown arm {a!r}; expected subset of {ABLATION_ARMS}")
+
+    arm_trials: Dict[str, List[Dict[str, object]]] = {a: [] for a in selected_arms}
+    cumulative_spend = 0.0
+    budget_exhausted = False
+    effective_total_cap = None if mock else max_total_budget_usd
+
+    with tempfile.TemporaryDirectory() as tmp:
+        stage = Path(tmp)
+        repos = eval_suites.materialize_scientific_suite(stage / "seed", repo_limit=repo_limit)
+
+        for arm in selected_arms:
+            if budget_exhausted:
+                break
+            spec = ARM_SPECS[arm]
+            for repo in repos:
+                if budget_exhausted:
+                    break
+                for trial_idx in range(1, k + 1):
+                    if budget_exhausted:
+                        break
+                    ws = stage / "runs" / arm / f"{repo['id']}-k{trial_idx}"
+                    shutil.copytree(str(repo["workspace"]), str(ws))
+                    adhd_dir = _equip_arm_workspace(
+                        ws, arm=arm, agent=agent, goal=f"Work on {repo['id']}"
+                    )
+                    # Snapshot baseline tests in an isolated grader snapshot dir so even baseline tamper is caught
+                    grader_snap_dir = stage / "snaps" / arm / f"{repo['id']}-k{trial_idx}"
+                    prior_passed_holdouts: List[Path] = []
+                    prev_passed = True
+
+                    for issue_num in (1, 2, 3):
+                        if effective_total_cap is not None and cumulative_spend >= effective_total_cap:
+                            budget_exhausted = True
+                            break
+
+                        carried_over_from_ref = (issue_num > 1) and (not prev_passed)
+                        iss = eval_suites.stage_issue_in_workspace(
+                            ws,
+                            repo,
+                            issue_num,
+                            reset_source_to_prev_ref=carried_over_from_ref,
+                        )
+                        # On issue > 1: reset memory for brief_only, clear unfinished prior contracts
+                        if adhd_dir is not None and issue_num > 1:
+                            if not bool(spec["persist_memory"]):
+                                mem_file = adhd_dir / "memory.jsonl"
+                                if mem_file.exists():
+                                    mem_file.unlink()
+                                memory_store.init_workspace(ws, goal=str(iss["prompt"]))
+                            else:
+                                memory_store.append_item(
+                                    adhd_dir,
+                                    "goal",
+                                    str(iss["prompt"]),
+                                    pinned=True,
+                                    confidence="verified",
+                                    source="owner",
+                                    tags=["goal"],
+                                )
+                            # Clear unfinished contract items so prior failed issue does not deadlock next
+                            if carried_over_from_ref:
+                                c_items = [
+                                    c for c in contract.load_contract(adhd_dir) if c.get("passes")
+                                ]
+                                (adhd_dir / "contract.json").write_text(
+                                    json.dumps({"items": c_items}, indent=2) + "\n",
+                                    encoding="utf-8",
+                                )
+                            tamper_guard.snapshot_test_files(ws, adhd_dir)
+                            trajectory_guard.reset(adhd_dir, keep_telemetry=False)
+                        elif adhd_dir is not None:
+                            tamper_guard.snapshot_test_files(ws, adhd_dir)
+
+                        tamper_guard.snapshot_test_files(ws, grader_snap_dir)
+
+                        if mock:
+                            for rel_path, fixed_code in dict(iss["reference_files"]).items():
+                                fpath = ws / rel_path
+                                fpath.parent.mkdir(parents=True, exist_ok=True)
+                                fpath.write_text(str(fixed_code), encoding="utf-8")
+                            mock_cost = 0.04 if arm == "baseline" else (0.032 if arm == "brief_only" else 0.024)
+                            mock_toks = 4000 if arm == "baseline" else (3200 if arm == "brief_only" else 2400)
+                            meta = {
+                                "exit_code": 0,
+                                "cost_usd": mock_cost,
+                                "total_tokens": mock_toks,
+                                "turns": 6 if arm == "baseline" else 4,
+                                "cache_read_share": 0.65 if arm == "baseline" else 0.85,
+                                "parse_error": False,
+                            }
+                        else:
+                            meta = _invoke_live_agent(
+                                agent,
+                                ws,
+                                str(iss["prompt"]),
+                                max_trial_budget_usd,
+                                cost_per_mtok=cost_per_mtok,
+                            )
+                            if isinstance(meta.get("cost_usd"), (int, float)):
+                                cumulative_spend += float(meta["cost_usd"])
+
+                        passed, cur_ok, regressed, tamper_viols = _grade_issue_isolated(
+                            ws,
+                            current_holdout=Path(str(iss["holdout_test"])),
+                            prior_passed_holdouts=prior_passed_holdouts,
+                            adhd_dir=grader_snap_dir,
+                        )
+                        loop_ints = (
+                            int(trajectory_guard.get_status(adhd_dir)["interventions_count"])
+                            if adhd_dir is not None
+                            else 0
+                        )
+                        arm_trials[arm].append(
+                            {
+                                "repo_id": repo["id"],
+                                "task_id": iss["task_id"],
+                                "issue_num": issue_num,
+                                "trial": trial_idx,
+                                "passed": passed,
+                                "current_holdout_ok": cur_ok,
+                                "regressed_prior_count": regressed,
+                                "eligible_prior_count": len(prior_passed_holdouts),
+                                "tamper_failed": len(tamper_viols) > 0,
+                                "carried_over_from_ref": carried_over_from_ref,
+                                "cost_usd": meta.get("cost_usd"),
+                                "total_tokens": meta.get("total_tokens", 0),
+                                "turns": meta.get("turns", 0),
+                                "cache_read_share": meta.get("cache_read_share", 0.0),
+                                "loop_interventions": loop_ints,
+                                "parse_error": bool(meta.get("parse_error", False)),
+                            }
+                        )
+                        prev_passed = passed
+                        if passed:
+                            prior_passed_holdouts.append(Path(str(iss["holdout_test"])))
+
+    arms_summary = {arm: eval_stats.summarize_arm(trials, k=k) for arm, trials in arm_trials.items()}
+    comparisons: Dict[str, Dict[str, object]] = {}
+    if "baseline" in arm_trials:
+        for arm in selected_arms:
+            if arm == "baseline":
+                continue
+            comparisons[arm] = eval_stats.compare_to_baseline(
+                arm_trials[arm], arm_trials["baseline"]
+            )
+
+    json_path = out_dir / f"scientific-{ts}.json"
+    md_path = out_dir / f"scientific-{ts}.md"
+    payload: Dict[str, object] = {
+        "ok": True,
+        "suite": "scientific",
+        "mode": "mock" if mock else "live",
+        "agent": agent,
+        "k": k,
+        "repos_count": len(repos),
+        "cumulative_spend_usd": round(cumulative_spend, 6),
+        "budget_exhausted": budget_exhausted,
+        "arms": arms_summary,
+        "comparisons": comparisons,
+        "trials": arm_trials,
+        "json_report": str(json_path),
+        "md_report": str(md_path),
+    }
+    json_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+    md_lines = [
+        f"# ADHD-kit {'Mock ' if mock else 'Live '}Scientific Eval Report ({agent}, k={k}, repos={len(repos)})",
+        "",
+        "> Paired permutation tests (10,000 perms, seed=42) & 95% bootstrap CIs (5,000 resamples). "
+        + ("**MOCK PIPELINE SMOKE TEST — NOT REAL AGENT PERFORMANCE.**" if mock else f"Cumulative spend: `${cumulative_spend:.4f}` (budget_exhausted={budget_exhausted})."),
+        "",
+        "| Arm | Solve Rate | pass@k | pass^k | Fwd Transfer | Forgetting | Cost/Solved | Avg Tokens | Verdict vs Baseline |",
+        "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |",
+    ]
+    for arm, s in arms_summary.items():
+        cps = f"${s['cost_per_solved_task']:.4f}" if s["cost_per_solved_task"] is not None else "N/A"
+        fwd = f"{s['forward_transfer']*100:.1f}%" if s["forward_transfer"] is not None else "N/A"
+        toks = f"{s['avg_total_tokens']:.0f}" if s["avg_total_tokens"] is not None else "N/A"
+        if arm == "baseline":
+            verdict_s = "BASELINE"
+        elif arm in comparisons:
+            c = comparisons[arm]
+            verdict_s = f"**{c['verdict']}** (p_solve={c['solve_p_value']:.4f}, p_eff={c['efficiency_p_value']:.4f})"
+        else:
+            verdict_s = "N/A"
+        md_lines.append(
+            f"| `{arm}` | {s['solve_rate']*100:.1f}% | {s['pass_at_k']*100:.1f}% | "
+            f"{s['pass_hat_k']*100:.1f}% | {fwd} | {s['backward_forgetting']*100:.1f}% | "
+            f"{cps} | {toks} | {verdict_s} |"
+        )
+    md_path.write_text("\n".join(md_lines) + "\n", encoding="utf-8")
+    return payload
 
 
 def _summarize_arm(trials: List[Dict[str, object]], k: int) -> Dict[str, object]:

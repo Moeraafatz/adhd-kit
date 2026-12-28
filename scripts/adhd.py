@@ -21,7 +21,7 @@ Usage:
   adhd [--root DIR] brief [--budget 600] [--mode full|minimal|auto]
   adhd [--root DIR] trajectory <status|reset>
   adhd hook [--host claude|antigravity|codex] <Event | install | remove>
-  adhd [--root DIR] eval <offline [--write] | live --agent claude|agy [--k 3] [--task-limit N] [--mock]>
+  adhd [--root DIR] eval <offline [--write] | live --agent claude|agy|codex [--suite scientific|quick] [--ablate] [--k 3] [--repo-limit N] [--max-total-budget-usd 5.0] [--mock]>
   adhd [--root DIR] cite <file> [--strict]
   adhd [--root DIR] visual <init|lint|manifest|verify> [options]
   adhd [--root DIR] migrate
@@ -518,10 +518,19 @@ def _cmd_eval(root: Path, rest: List[str]) -> int:
     p_off.add_argument("--json", action="store_true")
 
     p_live = sub.add_parser("live", help="Run opt-in live (or --mock) benchmark eval.")
-    p_live.add_argument("--agent", choices=("claude", "agy"), default="claude")
+    p_live.add_argument("--agent", choices=("claude", "agy", "codex"), default="claude")
+    p_live.add_argument("--suite", choices=("scientific", "quick"), default=None)
     p_live.add_argument("--k", type=int, default=3)
+    p_live.add_argument("--arms", default=None, help="Comma-separated ablation arms.")
+    p_live.add_argument("--ablate", action="store_true", help="Run all 6 ablation arms.")
+    p_live.add_argument("--repo-limit", type=int, default=None)
     p_live.add_argument("--task-limit", type=int, default=None)
-    p_live.add_argument("--max-budget-usd", type=float, default=None)
+    p_live.add_argument("--max-total-budget-usd", type=float, default=5.0)
+    p_live.add_argument("--max-trial-budget-usd", type=float, default=0.75)
+    p_live.add_argument("--max-budget-usd", type=float, default=None, help="Deprecated alias for --max-trial-budget-usd.")
+    p_live.add_argument("--input-cost-per-mtok", type=float, default=None)
+    p_live.add_argument("--output-cost-per-mtok", type=float, default=None)
+    p_live.add_argument("--cached-cost-per-mtok", type=float, default=None)
     p_live.add_argument("--mock", action="store_true")
     p_live.add_argument("--out", default=None)
 
@@ -542,20 +551,51 @@ def _cmd_eval(root: Path, rest: List[str]) -> int:
         return 0 if rep["ok"] else 1
 
     out_dir = Path(ns.out) if ns.out else (root / ".adhd" / "eval")
-    rep = eval_harness.run_live_eval(
-        out_dir,
-        agent=ns.agent,
-        k=ns.k,
-        mock=ns.mock,
-        task_limit=ns.task_limit,
-        max_budget_usd=ns.max_budget_usd,
-    )
+    suite = ns.suite or ("quick" if ns.task_limit is not None else "scientific")
+    trial_cap = ns.max_budget_usd if ns.max_budget_usd is not None else ns.max_trial_budget_usd
+    if suite == "quick":
+        rep = eval_harness.run_live_eval(
+            out_dir,
+            agent=ns.agent,
+            k=ns.k,
+            mock=ns.mock,
+            task_limit=ns.task_limit,
+            max_budget_usd=trial_cap,
+        )
+    else:
+        if ns.ablate:
+            chosen_arms = list(eval_harness.ABLATION_ARMS)
+        elif ns.arms:
+            chosen_arms = [a.strip() for a in ns.arms.split(",") if a.strip()]
+        else:
+            chosen_arms = ["baseline", "adhd_full"]
+        pricing = None
+        if ns.input_cost_per_mtok is not None or ns.output_cost_per_mtok is not None:
+            pricing = {
+                "input": ns.input_cost_per_mtok or 0.0,
+                "output": ns.output_cost_per_mtok or 0.0,
+                "cached": ns.cached_cost_per_mtok if ns.cached_cost_per_mtok is not None else (ns.input_cost_per_mtok or 0.0),
+            }
+        rep = eval_harness.run_scientific_eval(
+            out_dir,
+            agent=ns.agent,
+            k=ns.k,
+            arms=chosen_arms,
+            repo_limit=ns.repo_limit,
+            mock=ns.mock,
+            max_total_budget_usd=ns.max_total_budget_usd,
+            max_trial_budget_usd=trial_cap,
+            cost_per_mtok=pricing,
+        )
     print(f"[adhd eval {rep['mode']}] report -> {rep['md_report']}")
     for arm, stats in rep["arms"].items():
+        verdict = ""
+        if "comparisons" in rep and arm in rep["comparisons"]:
+            verdict = f", verdict={rep['comparisons'][arm]['verdict']}"
         print(
             f"  - {arm}: solve_rate={stats['solve_rate']*100:.1f}%, "
             f"pass^{ns.k}={stats['pass_hat_k']*100:.1f}%, "
-            f"cost/solved={stats['cost_per_solved_task']}"
+            f"cost/solved={stats['cost_per_solved_task']}{verdict}"
         )
     return 0 if rep["ok"] else 1
 
