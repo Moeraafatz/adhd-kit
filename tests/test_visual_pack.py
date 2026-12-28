@@ -404,10 +404,10 @@ class TestVisualManifest(unittest.TestCase):
 
 class TestVisualPackaging(unittest.TestCase):
     def test_version_skill_surface_and_installer_packs(self) -> None:
-        self.assertEqual(adhd.VERSION, "1.2.0")
+        self.assertEqual(adhd.VERSION, "2.0.0")
         rc, out, _ = _run_cli(["--version"])
         self.assertEqual(rc, 0)
-        self.assertIn("1.2.0", out)
+        self.assertIn("2.0.0", out)
 
         surface = token_budget.audit_startup_surface(REPO_ROOT, skills_dir=REPO_ROOT / "skills")
         self.assertTrue(surface["ok"], surface)

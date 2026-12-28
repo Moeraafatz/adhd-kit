@@ -25,6 +25,7 @@ if str(SCRIPT_DIR) not in sys.path:
 
 import log_reducer  # noqa: E402
 import tamper_guard  # noqa: E402
+import trajectory_guard  # noqa: E402
 
 VALID_EFFORTS = ("low", "high")
 
@@ -573,6 +574,7 @@ def run_check(
     )
     if overall_ok:
         tamper_guard.snapshot_test_files(root, adhd_dir)
+        trajectory_guard.reset(adhd_dir, keep_telemetry=True)
 
     return {
         "ok": overall_ok,
