@@ -19,6 +19,7 @@ Usage:
   adhd [--root DIR] recipe <save|list> ...
   adhd [--root DIR] promote <LESSON_ID> --pattern '<re>' --glob '<glob>' --message '<hint>'
   adhd [--root DIR] brief [--budget 600] [--mode full|minimal|auto]
+  adhd [--root DIR] trajectory <status|reset>
   adhd hook [--host claude|antigravity|codex] <Event | install | remove>
   adhd [--root DIR] eval <offline [--write] | live --agent claude|agy [--k 3] [--task-limit N] [--mock]>
   adhd [--root DIR] cite <file> [--strict]
@@ -55,6 +56,7 @@ import memory_store  # noqa: E402
 import ranked_map  # noqa: E402
 import tamper_guard  # noqa: E402
 import token_budget  # noqa: E402
+import trajectory_guard  # noqa: E402
 import visual_pack  # noqa: E402
 
 
@@ -436,6 +438,25 @@ def _cmd_promote(root: Path, rest: List[str]) -> int:
     return 0
 
 
+def _cmd_trajectory(root: Path, rest: List[str]) -> int:
+    p = argparse.ArgumentParser(prog="adhd trajectory")
+    sub = p.add_subparsers(dest="action", required=True)
+    sub.add_parser("status", help="Show mid-trajectory guard counters and emitted notices.")
+    sub.add_parser("reset", help="Clear rolling trajectory events and emitted notices.")
+    ns = p.parse_args(rest)
+    adhd_dir = root / ".adhd"
+    if ns.action == "reset":
+        trajectory_guard.reset(adhd_dir, keep_telemetry=False)
+        print("Trajectory guard state reset.")
+        return 0
+    st = trajectory_guard.get_status(adhd_dir)
+    print(
+        f"events={st['event_count']} interventions={st['interventions_count']} "
+        f"emitted={len(st['emitted'])}"
+    )
+    return 0
+
+
 def _cmd_brief(root: Path, rest: List[str]) -> int:
     p = argparse.ArgumentParser(prog="adhd brief")
     p.add_argument("--budget", type=int, default=600)
@@ -615,6 +636,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return _cmd_promote(root, rest)
     if cmd == "brief":
         return _cmd_brief(root, rest)
+    if cmd == "trajectory":
+        return _cmd_trajectory(root, rest)
     if cmd == "hook":
         return _cmd_hook(rest)
     if cmd == "eval":
