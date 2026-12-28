@@ -357,10 +357,10 @@ def _render_offline_markdown(report: Dict[str, object]) -> str:
     b = report["brief"]
     s = report["startup_surface"]
     lines = [
-        "# ADHD-kit Offline Integrity Evaluation",
+        "# ADHD-kit Offline Unit Integrity Probes",
         "",
-        "> Deterministic, `$0`, offline verification (`python3 scripts/adhd.py eval offline --write`).",
-        "> Measures integrity and retrieval quality — **not** API dollar savings. Run `adhd eval live` for billed cost-per-solved-task numbers.",
+        "> Deterministic, `$0`, offline regression checks (`python3 scripts/adhd.py eval offline --write`).",
+        "> **Not proof of live agent gains.** These probes verify tool invariants only; run `adhd eval live --suite scientific --ablate` for real paired statistical benchmarks (`p`-values, 95% CIs, `pass^k`, and cost per solved task).",
         "",
         "| Probe | Metric | Result | Pass Gate | Status |",
         "| :--- | :--- | :--- | :--- | :--- |",
@@ -368,7 +368,7 @@ def _render_offline_markdown(report: Dict[str, object]) -> str:
         f"| Append-Only Memory (BM25) | Recall@3 / Supersession leaks / Staleness | **{m['recall_at_3']*100:.0f}%** / **{m['supersession_leak']}** / **{m['staleness_accuracy']*100:.0f}%** | >=90% / 0 / 100% | {'PASS' if m['recall_at_3'] >= 0.9 and m['supersession_leak'] == 0 and m['staleness_accuracy'] == 1.0 else 'FAIL'} |",
         f"| Ranked Repo Map (PageRank) | Target dependency hit rate @ 220 tok | **{mp['ranked_hit_rate']*100:.0f}%** vs {mp['unranked_hit_rate']*100:.0f}% unranked | > unranked | {'PASS' if mp['ranked_hit_rate'] > mp['unranked_hit_rate'] else 'FAIL'} |",
         f"| Cache-Safe Brief | Byte determinism / Pinned survival @ 75 tok | **{'100%' if b['deterministic'] else '0%'}** / **{b['pinned_survival']*100:.0f}%** | 100% / 100% | {'PASS' if b['deterministic'] and b['pinned_survival'] == 1.0 else 'FAIL'} |",
-        f"| Startup Context Surface | `AGENTS.md` + `skills/adhd*` frontmatter | **{s['total_startup_tokens']} tok** ({s['agents_lines']}L + {s['skills_startup_tokens']} tok skills) | <=1000 tok (<=350 skills, <=100L) | {'PASS' if s['ok'] else 'FAIL'} |",
+        f"| Startup Context Surface | `AGENTS.md` + `skills/adhd*` frontmatter | **{s['total_startup_tokens']} tok** ({s['agents_lines']}L + {s['skills_startup_tokens']} tok skills) | <=600 tok (<=350 skills, <=25L) | {'PASS' if s['ok'] else 'FAIL'} |",
         "",
     ]
     return "\n".join(lines)

@@ -40,7 +40,7 @@ import sys
 from pathlib import Path
 from typing import List, Optional
 
-VERSION = "1.2.0"
+VERSION = "2.0.0"
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
