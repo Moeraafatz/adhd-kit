@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Anchor-preserving command runner (`adhd run`) and saved-log query tool (`adhd log`).
 
-Always preserves 100% of error/exception lines, `file:line` references, assertion diffs,
-and final summary lines while collapsing verbose passing noise and repeated stack frames.
-Raw logs are saved untouched under `.adhd/logs/<id>.log`. Stdlib-only (Python 3.9+).
+A short failing output is returned whole. A long one is cut down to the error and exception
+lines, `file:line` references, assertion diffs, the end of the output and the summary, without
+the passing noise and repeated stack frames. Lines are recognised by pattern, so an unusual tool
+can still say something this misses: the raw log is always saved untouched under
+`.adhd/logs/<id>.log`. Stdlib-only (Python 3.9+).
 """
 
 from __future__ import annotations
@@ -13,7 +15,7 @@ import re
 import subprocess
 import time
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 import sys
 
@@ -32,21 +34,35 @@ ERROR_ANCHOR_PATTERNS = [
         r"ImportError|ModuleNotFoundError|SyntaxError|RuntimeError|NameError|"
         r"ZeroDivisionError|IndexError|FileNotFoundError|TimeoutError)\b"
     ),
+    # Any other `SomethingError: ...` or `SomethingException`, in any language.
+    re.compile(r"\b[A-Z][A-Za-z0-9]*(?:Error|Exception)\b\s*(?:[:(\[]|$)"),
+    re.compile(r"(?:^|[\s:])(?:fatal error|error|fatal|panic)(?:\[[^\]]+\])?:\s", re.IGNORECASE),
+    re.compile(r"^\s*error (?:during|while|in)\b", re.IGNORECASE),
+    re.compile(r"^\s*(?:Could not|Cannot|Can't|Failed to|Unable to)\s", re.IGNORECASE),
+    re.compile(r"^(?:npm|pnpm|yarn)\s+(?:ERR!|error)\s", re.IGNORECASE),
+    re.compile(
+        r"^Undefined symbols\b|\bundefined reference to\b|\bsymbol\(s\) not found\b|"
+        r"^duplicate symbol\b|^\s*\"[^\"]+\", referenced from:"
+    ),
+    re.compile(r"\b(?:Segmentation fault|Bus error|Abort trap|Killed: 9|core dumped)\b", re.IGNORECASE),
+    re.compile(r"^\s*\S+ !== \S+\s*$"),
     re.compile(r"^Traceback \(most recent call last\):"),
     re.compile(r'^\s*File "[^"]+", line \d+'),
     re.compile(r"[A-Za-z0-9_./-]+\.[A-Za-z0-9]{1,8}:\d+(?::\d+)?"),
     re.compile(r"[A-Za-z0-9_./-]+\.[A-Za-z0-9]{1,8}\(\d+,\d+\):\s*error\b", re.IGNORECASE),
     re.compile(r"^\s*E\s{2,}"),
-    re.compile(r"^\s*(?:Expected|Received|Actual):"),
+    re.compile(r"^\s*(?:expected|received|actual|got|want)\s*:", re.IGNORECASE),
     re.compile(r"^--- FAIL:"),
     re.compile(r"^error\[E\d+\]:"),
-    re.compile(r"^\s*[✖✗×]\s"),
+    re.compile(r"^\s*[✖✗✘×]\s"),
+    re.compile(r"^\s*not ok\b"),
 ]
 
 PASS_NOISE_PATTERNS = [
     re.compile(r"\bPASSED\b\s*(?:\[\s*\d+%\])?$"),
     re.compile(r"^ok\s+\S+\s+\d"),
-    re.compile(r"^\.\.\.\s*ok$"),
+    re.compile(r"^\s*ok\s+\d+\b"),
+    re.compile(r"\.\.\.\s*ok$"),
     re.compile(r"^\s*[✓✔]\s"),
 ]
 
@@ -56,6 +72,13 @@ SUMMARY_PATTERNS = [
     re.compile(r"^test result:"),
     re.compile(r"^Build (?:complete|failed)", re.IGNORECASE),
 ]
+
+TRACEBACK_RE = re.compile(r"^(\s*)Traceback \(most recent call last\):")
+MAX_EXCEPTION_LINES = 12
+
+# A failing output this short is returned whole: cutting it saves nothing and can lose the cause.
+SHORT_OUTPUT_TOKENS = 1000
+TAIL_LINES = 10
 
 WARNING_PATTERN = re.compile(r"\bwarning(?:\[[^\]]+\])?:", re.IGNORECASE)
 
@@ -68,6 +91,30 @@ def _is_anchor_line(line: str) -> bool:
     # Error anchors always win over pass-noise patterns (e.g. a diagnostic line
     # that happens to end with "PASSED" must never be dropped).
     return any(pat.search(line) for pat in ERROR_ANCHOR_PATTERNS)
+
+
+def _exception_lines(lines: Sequence[str]) -> Set[int]:
+    """Find the line that ends each Python traceback, with the rest of its message.
+
+    That line names what went wrong, and its type can be anything (`shop.PaymentDeclined`),
+    so it is found by its place: the first line after the frames that is not indented deeper.
+    """
+    found: Set[int] = set()
+    for start, line in enumerate(lines):
+        match = TRACEBACK_RE.match(line)
+        if not match:
+            continue
+        indent = len(match.group(1))
+        for idx in range(start + 1, len(lines)):
+            text = lines[idx]
+            if not text.strip() or len(text) - len(text.lstrip()) > indent:
+                continue
+            for message_idx in range(idx, min(len(lines), idx + MAX_EXCEPTION_LINES)):
+                if not lines[message_idx].strip():
+                    break
+                found.add(message_idx)
+            break
+    return found
 
 
 def _collapse_repeated(indexed_lines: Sequence[Tuple[int, str]]) -> List[Tuple[int, str, int]]:
@@ -91,7 +138,7 @@ def reduce_output(
     log_id: Optional[str] = None,
     duration_sec: Optional[float] = None,
 ) -> Dict[str, object]:
-    """Reduce verbose command output while preserving 100% of error and file:line anchors."""
+    """Reduce verbose command output to its error lines, `file:line` anchors, end and summary."""
     cleaned = strip_ansi(raw_output)
     lines = cleaned.splitlines()
     raw_tokens = estimate_tokens(cleaned)
@@ -101,13 +148,14 @@ def reduce_output(
     anchor_indices: List[int] = []
     context_indices = set()
     ctx_radius = 3 if fmt == "detailed" else 1
+    exception_lines = _exception_lines(lines) if exit_code != 0 else set()
 
     for idx, line in enumerate(lines):
         if any(pat.search(line) for pat in SUMMARY_PATTERNS):
             summary_lines.append(line.rstrip())
         if WARNING_PATTERN.search(line):
             warning_lines.append(line.rstrip())
-        if exit_code != 0 and _is_anchor_line(line):
+        if exit_code != 0 and (idx in exception_lines or _is_anchor_line(line)):
             anchor_indices.append(idx)
             for j in range(max(0, idx - ctx_radius), min(len(lines), idx + ctx_radius + 1)):
                 if not any(p.search(lines[j]) for p in PASS_NOISE_PATTERNS):
@@ -123,7 +171,10 @@ def reduce_output(
     )
 
     truncated = False
-    if exit_code == 0:
+    whole = exit_code != 0 and len(lines) <= max_lines and raw_tokens <= SHORT_OUTPUT_TOKENS
+    if whole:
+        out_lines.extend(line.rstrip() for line in lines)
+    elif exit_code == 0:
         dedup_summary = list(dict.fromkeys(summary_lines[-8:]))
         if dedup_summary:
             out_lines.append("Summary:")
@@ -151,6 +202,11 @@ def reduce_output(
                 truncated = True
                 extra_ctx = extra_ctx[:budget_for_context]
             chosen_indices.update(extra_ctx)
+            # Tools say the last word at the end, whatever words they use for it.
+            last_lines = [i for i, line in enumerate(lines) if line.strip()][-TAIL_LINES:]
+            chosen_indices.update(
+                i for i in last_lines if not any(p.search(lines[i]) for p in PASS_NOISE_PATTERNS)
+            )
 
             ordered = [(i, lines[i].rstrip()) for i in sorted(chosen_indices) if lines[i].strip()]
             collapsed = _collapse_repeated(ordered)
@@ -174,13 +230,16 @@ def reduce_output(
             out_lines.append("Summary:")
             out_lines.extend(f"  {s}" for s in list(dict.fromkeys(summary_lines[-5:])))
 
-    if truncated or exit_code != 0:
+    if truncated or (exit_code != 0 and not whole):
         if log_id:
             out_lines.append(
                 f"Hint: inspect full log via `adhd log {log_id} --grep <pattern>` or `--lines A-B`."
             )
 
     final_text = "\n".join(out_lines) + "\n"
+    if exit_code != 0 and not whole and estimate_tokens(final_text) >= raw_tokens:
+        # Almost every line matters, so line numbers and separators would only add to it.
+        final_text = "\n".join([out_lines[0], *(line.rstrip() for line in lines)]) + "\n"
     anchors_kept = sum(1 for idx in anchor_indices if lines[idx].rstrip() in final_text)
     reduced_tokens = estimate_tokens(final_text)
     return {

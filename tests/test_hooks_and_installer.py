@@ -167,7 +167,7 @@ class TestHooksAndInstaller(unittest.TestCase):
                 adhd_bin=adhd_bin,
             )
             a_pre = json.loads(out)
-            self.assertEqual(a_pre["decision"], "allow")
+            self.assertEqual(a_pre["decision"], "ask")
             self.assertIn("run -- pytest -q", a_pre["overwrite"]["CommandLine"])
 
             # 5. Claude PreCompact

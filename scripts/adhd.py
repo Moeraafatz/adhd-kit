@@ -213,7 +213,11 @@ def _cmd_recall(root: Path, rest: List[str]) -> int:
     hits = memory_store.recall_bm25(adhd_dir, ns.query, limit=ns.limit, tags=ns.tag)
     sys.stdout.write(
         memory_store.format_recall_output(
-            hits, total_candidates=len(all_active), fmt=ns.fmt, limit=ns.limit
+            hits,
+            total_candidates=len(all_active),
+            fmt=ns.fmt,
+            limit=ns.limit,
+            others=memory_store.items_without_match(adhd_dir, hits, ns.limit, tags=ns.tag),
         )
     )
     return 0
@@ -338,6 +342,13 @@ def _cmd_check(root: Path, rest: List[str]) -> int:
                 sys.stdout.write(str(r["text"]))
     for viol in rep.get("rule_violations", []):
         print(f"RULE VIOLATION: {viol}", file=sys.stderr)
+    if rep.get("nothing_checked"):
+        print(
+            "NOTHING CHECKED: there are no contract items and no tests were found. Add an item with "
+            "`adhd contract add --desc <what> --verify <name>`, or a verifier in .adhd/verifiers.json."
+        )
+    elif not rep.get("items") and rep["ok"]:
+        print("Rules passed, but no tests were run.")
     return 0 if rep["ok"] else 1
 
 
@@ -428,20 +439,24 @@ def _cmd_hook(rest: List[str]) -> int:
         p.add_argument("--bin", dest="adhd_bin", default=str(SCRIPT_DIR / "adhd.py"))
         ns = p.parse_args(rest[1:])
         cfg = Path(ns.config)
-        if action == "install":
-            if ns.host == "claude":
-                hooks.merge_claude_hooks(cfg, Path(ns.adhd_bin))
-            elif ns.host == "antigravity":
-                hooks.merge_antigravity_hooks(cfg, Path(ns.adhd_bin))
+        try:
+            if action == "install":
+                if ns.host == "claude":
+                    hooks.merge_claude_hooks(cfg, Path(ns.adhd_bin))
+                elif ns.host == "antigravity":
+                    hooks.merge_antigravity_hooks(cfg, Path(ns.adhd_bin))
+                else:
+                    hooks.merge_codex_hooks(cfg, Path(ns.adhd_bin))
             else:
-                hooks.merge_codex_hooks(cfg, Path(ns.adhd_bin))
-        else:
-            if ns.host == "claude":
-                hooks.remove_claude_hooks(cfg)
-            elif ns.host == "antigravity":
-                hooks.remove_antigravity_hooks(cfg)
-            else:
-                hooks.remove_codex_hooks(cfg)
+                if ns.host == "claude":
+                    hooks.remove_claude_hooks(cfg)
+                elif ns.host == "antigravity":
+                    hooks.remove_antigravity_hooks(cfg)
+                else:
+                    hooks.remove_codex_hooks(cfg)
+        except hooks.ConfigError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
         return 0
 
     p = argparse.ArgumentParser(prog="adhd hook")

@@ -5,7 +5,7 @@
 
 | Probe | Metric | Result | Pass Gate | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| Anchor-Preserving Reducer | Error & `file:line` preservation | **8/8 (100%)** (size ratio 9.9%) | 100% | PASS |
+| Command Output Reducer | Hand-picked error lines kept, 6 sample logs | **17/17 (100%)** (size ratio 8.6%) | 100% | PASS |
 | Append-Only Memory (BM25) | Recall@3 / Supersession leaks / Staleness | **100%** / **0** / **100%** | >=90% / 0 / 100% | PASS |
 | Ranked Repo Map (PageRank) | Target dependency hit rate @ 220 tok | **100%** vs 0% unranked | > unranked | PASS |
 | Cache-Safe Brief | Byte determinism / Pinned survival @ 75 tok | **100%** / **100%** | 100% / 100% | PASS |

@@ -11,6 +11,7 @@ import hashlib
 import json
 import math
 import re
+import unicodedata
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -38,7 +39,20 @@ KIND_PREFIX = {
     "open_question": "Q",
 }
 
-TOKEN_RE = re.compile(r"[a-z0-9_]+")
+TOKEN_RE = re.compile(r"\w+")
+VOWEL_RE = re.compile(r"[aeiouy]")
+# One spelling for letters Arabic writers use interchangeably, and for both sets of its digits.
+ARABIC_SPELLING = {
+    0x0640: None,  # tatweel, a stretched line inside a word
+    0x0671: "\u0627",  # alef wasla -> alef
+    0x0649: "\u064a",  # alef maqsura -> yeh
+    0x0629: "\u0647",  # teh marbuta -> heh
+    **{0x0660 + d: str(d) for d in range(10)},
+    **{0x06F0 + d: str(d) for d in range(10)},
+}
+_AL = "\u0627\u0644"  # the article "al-", alone or after waw, beh, kaf, feh; or as "lil-"
+ARABIC_PREFIXES = ("\u0648" + _AL, "\u0628" + _AL, "\u0643" + _AL, "\u0641" + _AL, _AL, "\u0644\u0644")
+ARABIC_SUFFIXES = ("\u0627\u062a", "\u064a\u0646", "\u0648\u0646", "\u0647\u0627", "\u0647")  # at, in, un, ha, h
 URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
 LOCAL_PATH_RE = re.compile(r"(?:^|\s)[A-Za-z0-9_./-]+\.[A-Za-z0-9]{1,8}(?::\d+)?")
 
@@ -357,8 +371,50 @@ def check_staleness(root: Path, adhd_dir: Path) -> List[str]:
     return newly_stale
 
 
+def _stem_english(word: str) -> str:
+    """Drop the common endings, so `refund` finds `Refunds` and `caching` finds `caches`."""
+    if len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us")):
+        word = word[:-1]
+    for ending in ("ing", "ed"):
+        base = word[: -len(ending)]
+        if word.endswith(ending) and not word.endswith("eed") and len(base) >= 3 and VOWEL_RE.search(base):
+            word = base
+            if word[-1] == word[-2] and word[-1] not in "lsz":
+                word = word[:-1]
+            break
+    if len(word) > 3 and word.endswith("e"):
+        word = word[:-1]
+    if len(word) > 3 and word.endswith("y") and word[-2] not in "aeiou":
+        word = word[:-1] + "i"
+    return word
+
+
+def _stem_arabic(word: str) -> str:
+    for prefix in ARABIC_PREFIXES:
+        if word.startswith(prefix) and len(word) - len(prefix) >= 3:
+            word = word[len(prefix) :]
+            break
+    for suffix in ARABIC_SUFFIXES:
+        if word.endswith(suffix) and len(word) - len(suffix) >= 3:
+            return word[: -len(suffix)]
+    return word
+
+
+def _stem(word: str) -> str:
+    if "_" in word or any(ch.isdigit() for ch in word):
+        return word  # An identifier such as `mtime_ns` or `D7` only matches itself.
+    if word.isascii():
+        return _stem_english(word)
+    if "\u0600" <= word[0] <= "\u06ff":
+        return _stem_arabic(word)
+    return word
+
+
 def _tokenize(text: str) -> List[str]:
-    return TOKEN_RE.findall(text.lower())
+    """Split into words of any language, without case, accents, vowel marks or common endings."""
+    decomposed = unicodedata.normalize("NFKD", text.casefold())
+    plain = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return [_stem(word) for word in TOKEN_RE.findall(plain.translate(ARABIC_SPELLING))]
 
 
 def bm25_rank(
@@ -407,6 +463,30 @@ def bm25_rank(
     return results
 
 
+def _with_tags(items: List[Dict[str, object]], tags: Optional[Sequence[str]]) -> List[Dict[str, object]]:
+    if not tags:
+        return items
+    wanted = {t.lower().strip() for t in tags if t.strip()}
+    return [i for i in items if wanted.intersection({str(t).lower() for t in (i.get("tags") or [])})]
+
+
+def items_without_match(
+    adhd_dir: Path,
+    hits: Sequence[Dict[str, object]],
+    limit: int,
+    tags: Optional[Sequence[str]] = None,
+) -> List[Dict[str, object]]:
+    """Newest active items that share no word with the query.
+
+    Keyword search cannot know that "session timeout" means "login tokens expire". The reader
+    can, so the room left under the limit goes to these.
+    """
+    items, _ = load_effective_items(adhd_dir, include_inactive=False)
+    seen = {h.get("id") for h in hits}
+    rest = [i for i in _with_tags(items, tags) if i.get("id") not in seen]
+    return rest[::-1][: max(0, limit - len(hits))]
+
+
 def recall_bm25(
     adhd_dir: Path,
     query: str,
@@ -422,13 +502,7 @@ def recall_bm25(
             if rec.get("status", "active") == "active":
                 items.append(rec)
 
-    if tags:
-        wanted = {t.lower().strip() for t in tags if t.strip()}
-        items = [
-            i
-            for i in items
-            if wanted.intersection({str(t).lower() for t in (i.get("tags") or [])})
-        ]
+    items = _with_tags(items, tags)
 
     docs: List[Tuple[str, Dict[str, object]]] = []
     for item in items:
@@ -450,11 +524,14 @@ def format_recall_output(
     total_candidates: int,
     fmt: str = "concise",
     limit: int = 8,
+    others: Sequence[Dict[str, object]] = (),
 ) -> str:
-    if not hits:
+    if not hits and not others:
         return "No matching active memory items.\n"
     lines: List[str] = []
-    for item in hits:
+    for position, item in enumerate([*hits, *others]):
+        if position == len(hits):
+            lines.append("No keyword match, but still active (newest first):")
         rid = item.get("id", "?")
         kind = item.get("kind", "fact")
         text = item.get("text", "")
@@ -467,7 +544,7 @@ def format_recall_output(
             lines.append(f"[{rid}] ({kind}, {conf}) {text}{suffix}")
     if total_candidates > limit:
         lines.append(
-            f"... narrowed to {len(hits)} of {total_candidates} active items; "
+            f"... narrowed to {len(hits) + len(others)} of {total_candidates} active items; "
             "refine with --tag <tag>, --limit N, or --format detailed."
         )
     return "\n".join(lines) + "\n"

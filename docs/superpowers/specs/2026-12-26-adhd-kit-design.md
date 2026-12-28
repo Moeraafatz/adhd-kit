@@ -176,30 +176,30 @@ Shipped as config snippets + one command `adhd hook [--host claude|antigravity|c
 | Event | Action |
 | :--- | :--- |
 | `SessionStart` (incl. after compact) | Returns `hookSpecificOutput.additionalContext` with `adhd brief`. |
-| `PreToolUse` (`Bash`) | Rewrites single unwrapped test/build runner commands via `hookSpecificOutput.updatedInput.command` to `python3 <adhd_bin> run -- <cmd>` (leaves compound shell pipelines untouched and returns `additionalContext` hint instead). |
+| `PreToolUse` (`Bash`) | Rewrites single unwrapped test/build runner commands via `hookSpecificOutput.updatedInput.command` to `python3 <adhd_bin> run -- <cmd>`, without a `permissionDecision` so the user's own permission prompt still applies (leaves compound shell pipelines untouched and returns `additionalContext` hint instead; the same in `auto` and `dontAsk` modes, which refuse a command changed by a hook). |
 | `PostToolUse` (`Edit\|Write`) | **Test-tamper guard:** if a test file changed while a contract item is failing, flags removed assertions, added `skip`/`xfail`, unconditional `return True`, or weakened comparisons via `additionalContext`. |
 | `PreCompact` | Snapshots contract/memory status and reminds agent to `adhd remember` unsaved findings. |
-| `Stop` | If `stop_hook_active` is false and tracked files changed since last `adhd check`, returns `{"decision":"block","reason":"Run \`adhd check\` before finishing."}`. |
+| `Stop` | If `stop_hook_active` is false and tracked files changed since last `adhd check`, or that check was not OK and this was not yet said, returns `{"decision":"block","reason":"Run \`adhd check\` before finishing."}`. |
 
 **Antigravity mappings** (strict protojson camelCase per `agy-customizations/docs/hooks.md`):
 
 | Event | Matcher | Action |
 | :--- | :--- | :--- |
 | `SessionStart` | N/A | Emits `{"injectSteps":[{"systemMessage":{"systemMessage":"<adhd brief>"}}]}`. |
-| `PreToolUse` | `"run_command"` | For single unwrapped test/build commands, emits `{"decision":"allow","overwrite":{"CommandLine":"python3 <adhd_bin> run -- <cmd>"}}`; otherwise `{}`. |
+| `PreToolUse` | `"run_command"` | For single unwrapped test/build commands, emits `{"decision":"ask","overwrite":{"CommandLine":"python3 <adhd_bin> run -- <cmd>"}}`; otherwise `{}`. |
 | `PostToolUse` | `"edit_file\|write_file"` | Runs test-tamper guard on disk without setting `overwriteResult` (preserving normal tool output); queues any warning in `.adhd/.pending_notices.json` and returns `{}`. |
 | `PreInvocation` | N/A | Flushes `.adhd/.pending_notices.json` once via `injectSteps` (`systemMessage`) and clears the file; otherwise `{}` (fast path, debounced). Note: Antigravity has no `PreCompact` event. |
-| `Stop` | N/A | When `continuationActive` is false, `terminationReason == "NO_TOOL_CALL"`, and tracked files changed since last `adhd check`, emits `{"decision":"continue","reason":"Run \`adhd check\` before finishing."}`; otherwise `{}`. |
+| `Stop` | N/A | When `continuationActive` is false, `terminationReason == "NO_TOOL_CALL"`, and tracked files changed since last `adhd check`, or that check was not OK and this was not yet said, emits `{"decision":"continue","reason":"Run \`adhd check\` before finishing."}`; otherwise `{}`. |
 
 **OpenAI Codex CLI mappings** (canonical hook payloads, `hooks.json` at `.codex/hooks.json` or `$CODEX_HOME/hooks.json`):
 
 | Event | Matcher | Action |
 | :--- | :--- | :--- |
 | `SessionStart` | omitted (all sources) | Returns `hookSpecificOutput.additionalContext` with `adhd brief`. |
-| `PreToolUse` | `^Bash$` | Rewrites single unwrapped test/build commands via `hookSpecificOutput.permissionDecision="allow"` + `updatedInput.command`; otherwise returns `hookSpecificOutput.additionalContext` hint (never `updatedInput` without `allow`). |
+| `PreToolUse` | `^Bash$` | Rewrites single unwrapped test/build commands via `hookSpecificOutput.permissionDecision="allow"` + `updatedInput.command`; otherwise returns `hookSpecificOutput.additionalContext` hint (never `updatedInput` without `allow`; Codex asks for approval separately, in `PermissionRequest`). |
 | `PostToolUse` | `^apply_patch$` | Extracts patched paths from `tool_input.command` (`*** Update/Add/Delete File:`, `*** Move to:`) and runs test-tamper guard on test paths; warns via `hookSpecificOutput.additionalContext`. |
 | `PreCompact` | omitted (manual/auto) | Snapshots contract/memory status and returns `systemMessage` reminder. |
-| `Stop` | omitted | If `stop_hook_active` is false and tracked files changed since last `adhd check`, returns `{"decision":"block","reason":"Run \`adhd check\` before finishing."}`; otherwise `{}`. |
+| `Stop` | omitted | If `stop_hook_active` is false and tracked files changed since last `adhd check`, or that check was not OK and this was not yet said, returns `{"decision":"block","reason":"Run \`adhd check\` before finishing."}`; otherwise `{}`. |
 
 Hosts without hooks (Cursor, Gemini CLI, Copilot): the same rules appear in the skill, clearly marked as advisory.
 
@@ -241,7 +241,7 @@ Scope boundary (Owner Decision): **Phase 1 (v1.0)** builds Core + Code pack only
 Two layers.
 
 **Offline, deterministic (CI, $0):**
-- Reducer: anchor preservation rate on fixture logs (must be 100% for error lines and `file:line`), size ratio.
+- Reducer: share of hand-picked error lines kept on sample logs (must be 100%), size ratio.
 - Memory: recall@k on scripted fact sets; supersession correctness; staleness detection.
 - Map: does the ranked map include the files a fixture change touches?
 - Brief: stable byte-for-byte output for same state (cache safety).

@@ -39,6 +39,8 @@ import token_budget  # noqa: E402
 
 
 def _eval_reducer_probe() -> Dict[str, object]:
+    # Each log comes with the lines a reader needs, written by hand. Counting only what the
+    # reducer itself recognises would hide every line it does not.
     fixtures = [
         (
             "\n".join(f"tests/test_suite.py::test_{i} PASSED" for i in range(180))
@@ -46,29 +48,58 @@ def _eval_reducer_probe() -> Dict[str, object]:
             + '  File "src/engine.py", line 114, in execute\n'
             + "    assert total == expected\n"
             + "AssertionError: 41 != 42\n"
-            + "=== 1 failed, 180 passed in 1.4s ===\n"
+            + "=== 1 failed, 180 passed in 1.4s ===\n",
+            ('File "src/engine.py", line 114, in execute', "AssertionError: 41 != 42", "1 failed, 180 passed"),
         ),
         (
             "\n".join(f"ok pkg/mod_{i} 0.01s" for i in range(120))
             + "\n--- FAIL: TestRouter (0.02s)\n"
             + "    pkg/router_test.go:77: expected 200 got 500\n"
-            + "FAIL\tpkg/router\t0.04s\n"
+            + "FAIL\tpkg/router\t0.04s\n",
+            ("--- FAIL: TestRouter", "pkg/router_test.go:77: expected 200 got 500"),
         ),
         (
             "\n".join(f"✓ spec_{i} passed" for i in range(100))
             + "\nsrc/ui/panel.ts(52,11): error TS2345: Argument of type 'null' is not assignable.\n"
             + "error[E0599]: no method named `flush` --> src/io.rs:33:9\n"
-            + "Build failed: 2 errors\n"
+            + "Build failed: 2 errors\n",
+            ("src/ui/panel.ts(52,11): error TS2345", "error[E0599]: no method named `flush`", "Build failed: 2 errors"),
+        ),
+        (
+            "\n".join(f"test_{i} ... ok" for i in range(150))
+            + "\nTraceback (most recent call last):\n"
+            + '  File "src/pay.py", line 9, in charge\n'
+            + "    raise PaymentDeclined(card)\n"
+            + "shop.PaymentDeclined: card expired\n\n"
+            + "\n".join(f"test_more_{i} ... ok" for i in range(150))
+            + "\nRan 301 tests in 2.1s\n\nFAILED (errors=1)\n",
+            ('File "src/pay.py", line 9', "shop.PaymentDeclined: card expired", "FAILED (errors=1)"),
+        ),
+        (
+            "\n".join(f"ok {i} - case {i}" for i in range(1, 150))
+            + "\nnot ok 150 - adds\n  ---\n  error: |-\n    Expected values to be strictly equal:\n    \n"
+            + "    2 !== 3\n    \n  ...\n"
+            + "\n".join(f"ok {i} - case {i}" for i in range(151, 300))
+            + "\n# pass 298\n# fail 1\n",
+            ("not ok 150 - adds", "2 !== 3", "# fail 1"),
+        ),
+        (
+            "\n".join(f"[{i}/200] Compiling Module{i}.swift" for i in range(200))
+            + '\nUndefined symbols for architecture arm64:\n  "_start_engine", referenced from:\n'
+            + "      _main in main.o\nclang: error: linker command failed with exit code 1\n"
+            + "\n".join(f"note: cleaning step {i}" for i in range(60))
+            + "\n",
+            ("Undefined symbols", '"_start_engine"', "clang: error: linker command failed"),
         ),
     ]
     total_found = 0
     total_kept = 0
     raw_tok = 0
     red_tok = 0
-    for idx, raw in enumerate(fixtures, 1):
+    for idx, (raw, must_keep) in enumerate(fixtures, 1):
         res = log_reducer.reduce_output(raw, exit_code=1, log_id=f"run-{idx:04d}")
-        total_found += int(res["anchors_found"])
-        total_kept += int(res["anchors_kept"])
+        total_found += len(must_keep)
+        total_kept += sum(1 for line in must_keep if line in str(res["text"]))
         raw_tok += int(res["raw_tokens"])
         red_tok += int(res["reduced_tokens"])
     preservation = (total_kept / total_found) if total_found > 0 else 0.0
@@ -102,6 +133,8 @@ def _eval_memory_probe() -> Dict[str, object]:
             ("F_PAGERANK", "Personalized PageRank weights callee edges higher than caller edges", ["map", "pagerank"], "personalized pagerank callee edges"),
             ("F_RULE", "Promoted rules execute regex checks inside adhd check", ["rules", "check"], "promoted rules regex check"),
             ("F_RECIPE", "Global recipes persist as markdown files under library recipes", ["recipes"], "global recipes markdown library"),
+            ("F_REFUND", "Refunds must never run twice for the same order", ["payments"], "double refund"),
+            ("F_LANG", "\u0627\u0644\u0644\u063a\u0629 \u0627\u0644\u0627\u0641\u062a\u0631\u0627\u0636\u064a\u0629 \u0647\u064a \u0627\u0644\u0639\u0631\u0628\u064a\u0629", ["ui"], "\u0644\u063a\u0629 \u0639\u0631\u0628\u064a"),
         ]
         for fid, text, tags, _ in facts:
             memory_store.append_item(adhd_dir, "fact", text, item_id=fid, tags=tags)
@@ -239,7 +272,7 @@ def _render_offline_markdown(report: Dict[str, object]) -> str:
         "",
         "| Probe | Metric | Result | Pass Gate | Status |",
         "| :--- | :--- | :--- | :--- | :--- |",
-        f"| Anchor-Preserving Reducer | Error & `file:line` preservation | **{r['anchors_kept']}/{r['anchors_found']} ({r['anchor_preservation']*100:.0f}%)** (size ratio {r['size_ratio']*100:.1f}%) | 100% | {'PASS' if r['anchor_preservation'] == 1.0 else 'FAIL'} |",
+        f"| Command Output Reducer | Hand-picked error lines kept, 6 sample logs | **{r['anchors_kept']}/{r['anchors_found']} ({r['anchor_preservation']*100:.0f}%)** (size ratio {r['size_ratio']*100:.1f}%) | 100% | {'PASS' if r['anchor_preservation'] == 1.0 else 'FAIL'} |",
         f"| Append-Only Memory (BM25) | Recall@3 / Supersession leaks / Staleness | **{m['recall_at_3']*100:.0f}%** / **{m['supersession_leak']}** / **{m['staleness_accuracy']*100:.0f}%** | >=90% / 0 / 100% | {'PASS' if m['recall_at_3'] >= 0.9 and m['supersession_leak'] == 0 and m['staleness_accuracy'] == 1.0 else 'FAIL'} |",
         f"| Ranked Repo Map (PageRank) | Target dependency hit rate @ 220 tok | **{mp['ranked_hit_rate']*100:.0f}%** vs {mp['unranked_hit_rate']*100:.0f}% unranked | > unranked | {'PASS' if mp['ranked_hit_rate'] > mp['unranked_hit_rate'] else 'FAIL'} |",
         f"| Cache-Safe Brief | Byte determinism / Pinned survival @ 75 tok | **{'100%' if b['deterministic'] else '0%'}** / **{b['pinned_survival']*100:.0f}%** | 100% / 100% | {'PASS' if b['deterministic'] and b['pinned_survival'] == 1.0 else 'FAIL'} |",

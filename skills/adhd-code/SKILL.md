@@ -16,7 +16,7 @@ Disciplined coding workflow optimized for cost-per-verified-success without losi
    ```bash
    python3 .adhd/bin/adhd.py map --focus src/parser.py --budget 1800
    ```
-2. **Run noisy tests/builds with 100% anchor preservation:**
+2. **Run noisy tests/builds and read only the errors (the full log stays on disk):**
    ```bash
    python3 .adhd/bin/adhd.py run -- pytest -q
    python3 .adhd/bin/adhd.py log run-0001 --grep AssertionError --around 3

@@ -48,6 +48,14 @@ TEST_RUNNER_ANYWHERE_RE = re.compile(
 )
 
 
+# Claude Code permission modes that refuse a command a hook has changed, instead of asking.
+NO_REWRITE_MODES = {"auto", "dontAsk"}
+
+
+class ConfigError(ValueError):
+    """A host settings file that cannot be read safely; it is never written to."""
+
+
 def is_rewritable_test_command(cmd: str) -> bool:
     """Return True only for single, unwrapped test/build commands safe to wrap with `adhd run`."""
     stripped = cmd.strip()
@@ -247,7 +255,8 @@ def handle_hook_event(
             cmd = str(args.get("CommandLine", "")) if isinstance(args, dict) else ""
             if name == "run_command" and is_rewritable_test_command(cmd):
                 wrapped = _wrapped_command(bin_path, cmd)
-                return 0, json.dumps({"decision": "allow", "overwrite": {"CommandLine": wrapped}})
+                # "ask" keeps the user's own permission prompt; "allow" would skip it.
+                return 0, json.dumps({"decision": "ask", "overwrite": {"CommandLine": wrapped}})
             return 0, "{}"
 
         # Claude Code and OpenAI Codex CLI PreToolUse share the same Bash schema.
@@ -255,14 +264,28 @@ def handle_hook_event(
         ti = payload.get("tool_input")
         cmd = str(ti.get("command", "")) if isinstance(ti, dict) else ""
         if tool_name == "Bash" and cmd:
+            may_rewrite = payload.get("permission_mode") not in NO_REWRITE_MODES or resolved_host == "codex"
+            if may_rewrite and is_rewritable_test_command(cmd):
+                # The answer replaces the whole input, so timeout and the rest come along.
+                answer: Dict[str, object] = {
+                    "hookEventName": "PreToolUse",
+                    "updatedInput": {**ti, "command": _wrapped_command(bin_path, cmd)},
+                }
+                if resolved_host == "codex":
+                    # Codex rejects `updatedInput` without "allow" and handles approval in its
+                    # own PermissionRequest step. In Claude Code "allow" would skip the user's
+                    # permission prompt, so no decision is given there.
+                    answer["permissionDecision"] = "allow"
+                return 0, json.dumps({"hookSpecificOutput": answer})
             if is_rewritable_test_command(cmd):
-                wrapped = _wrapped_command(bin_path, cmd)
                 return 0, json.dumps(
                     {
                         "hookSpecificOutput": {
                             "hookEventName": "PreToolUse",
-                            "permissionDecision": "allow",
-                            "updatedInput": {"command": wrapped},
+                            "additionalContext": (
+                                f"Tip: `{_wrapped_command(bin_path, cmd)}` (adhd run) does the same, "
+                                "keeps the raw log on disk and returns only the useful lines."
+                            ),
                         }
                     }
                 )
@@ -334,22 +357,27 @@ def handle_hook_event(
         return 0, json.dumps({"systemMessage": msg})
 
     if event == "Stop":
-        reason = "Tracked files changed since last check. Run `adhd check` before finishing."
+        def reason_to_continue() -> Optional[str]:
+            changed, _ = contract.has_changes_since_check(root, adhd_dir)
+            if changed:
+                return "Tracked files changed since last check. Run `adhd check` before finishing."
+            return contract.unreported_failure(adhd_dir)
+
         if resolved_host == "antigravity":
             if bool(payload.get("continuationActive")):
                 return 0, "{}"
             term = str(payload.get("terminationReason", "NO_TOOL_CALL"))
             if term != "NO_TOOL_CALL":
                 return 0, "{}"
-            changed, _ = contract.has_changes_since_check(root, adhd_dir)
-            if changed:
+            reason = reason_to_continue()
+            if reason:
                 return 0, json.dumps({"decision": "continue", "reason": reason})
             return 0, "{}"
 
         if bool(payload.get("stop_hook_active")):
             return _empty_for(resolved_host)
-        changed, _ = contract.has_changes_since_check(root, adhd_dir)
-        if changed:
+        reason = reason_to_continue()
+        if reason:
             return 0, json.dumps({"decision": "block", "reason": reason})
         return _empty_for(resolved_host)
 
@@ -369,22 +397,36 @@ def _is_adhd_hook_entry(entry: object) -> bool:
     return False
 
 
-def _read_json_dict(path: Path) -> Dict[str, object]:
+def _read_config(path: Path) -> Dict[str, object]:
+    """Read a host settings file, or raise ConfigError rather than risk overwriting the user's own."""
     if not path.exists():
         return {}
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
-    except json.JSONDecodeError:
-        return {}
+        text = path.read_text(encoding="utf-8-sig")
+        data = json.loads(text) if text.strip() else {}
+    except (OSError, ValueError) as exc:
+        raise ConfigError(
+            f"{path} could not be read as JSON, so it was left unchanged ({exc}). Fix it, then run this again."
+        ) from exc
+    if not isinstance(data, dict):
+        raise ConfigError(f"{path} does not hold a JSON object, so it was left unchanged.")
+    return data
+
+
+def _hooks_section(data: Dict[str, object], path: Path) -> Dict[str, object]:
+    """Return the `hooks` object of a Claude Code or Codex settings file, which must be well formed."""
+    section = data.get("hooks")
+    if section is None:
+        section = {}
+    if not isinstance(section, dict) or any(not isinstance(v, list) for v in section.values()):
+        raise ConfigError(f'The "hooks" part of {path} has an unknown shape, so the file was left unchanged.')
+    return section
 
 
 def merge_claude_hooks(settings_path: Path, adhd_bin: Path) -> None:
     """Idempotently merge ADHD-kit hooks into Claude Code settings.json, preserving user config."""
-    data = _read_json_dict(settings_path)
-    hooks_obj = data.get("hooks")
-    if not isinstance(hooks_obj, dict):
-        hooks_obj = {}
+    data = _read_config(settings_path)
+    hooks_obj = _hooks_section(data, settings_path)
     data["hooks"] = hooks_obj
 
     bin_str = str(adhd_bin)
@@ -425,9 +467,9 @@ def remove_claude_hooks(settings_path: Path) -> None:
     """Remove only ADHD-kit hook entries from Claude Code settings.json."""
     if not settings_path.exists():
         return
-    data = _read_json_dict(settings_path)
-    hooks_obj = data.get("hooks")
-    if not isinstance(hooks_obj, dict):
+    data = _read_config(settings_path)
+    hooks_obj = _hooks_section(data, settings_path)
+    if not hooks_obj:
         return
     for event in list(hooks_obj.keys()):
         entries = hooks_obj.get(event)
@@ -442,7 +484,7 @@ def remove_claude_hooks(settings_path: Path) -> None:
 
 def merge_antigravity_hooks(hooks_path: Path, adhd_bin: Path) -> None:
     """Idempotently merge top-level `"adhd-kit"` entry into Antigravity hooks.json."""
-    data = _read_json_dict(hooks_path)
+    data = _read_config(hooks_path)
     bin_str = str(adhd_bin)
     data["adhd-kit"] = {
         "SessionStart": [
@@ -479,7 +521,7 @@ def remove_antigravity_hooks(hooks_path: Path) -> None:
     """Remove `"adhd-kit"` entry from Antigravity hooks.json while preserving sibling hooks."""
     if not hooks_path.exists():
         return
-    data = _read_json_dict(hooks_path)
+    data = _read_config(hooks_path)
     if "adhd-kit" in data:
         del data["adhd-kit"]
         hooks_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
@@ -487,10 +529,8 @@ def remove_antigravity_hooks(hooks_path: Path) -> None:
 
 def merge_codex_hooks(hooks_path: Path, adhd_bin: Path) -> None:
     """Idempotently merge ADHD-kit hooks into Codex CLI hooks.json, preserving user hooks."""
-    data = _read_json_dict(hooks_path)
-    hooks_obj = data.get("hooks")
-    if not isinstance(hooks_obj, dict):
-        hooks_obj = {}
+    data = _read_config(hooks_path)
+    hooks_obj = _hooks_section(data, hooks_path)
     data["hooks"] = hooks_obj
     bin_str = str(adhd_bin)
     desired = {
@@ -563,9 +603,9 @@ def remove_codex_hooks(hooks_path: Path) -> None:
     """Remove only ADHD-kit hook entries from Codex CLI hooks.json."""
     if not hooks_path.exists():
         return
-    data = _read_json_dict(hooks_path)
-    hooks_obj = data.get("hooks")
-    if not isinstance(hooks_obj, dict):
+    data = _read_config(hooks_path)
+    hooks_obj = _hooks_section(data, hooks_path)
+    if not hooks_obj:
         return
     for event in list(hooks_obj.keys()):
         entries = hooks_obj.get(event)

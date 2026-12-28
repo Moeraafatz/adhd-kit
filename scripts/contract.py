@@ -46,6 +46,32 @@ IGNORE_DIRS = {
 }
 
 
+# Reported for a verifier that ran but found no tests (pytest's own exit code for this).
+NO_TESTS_EXIT_CODE = 5
+
+ZERO_TESTS_RE = re.compile(
+    r"^Ran 0 tests\b|"  # unittest before Python 3.12 exits 0 here
+    r"\[no tests to run\]|\[no test files\]|"  # go
+    r"\bExecuted 0 tests\b|\bTest run with 0 tests\b|"  # swift
+    r"^running 0 tests\s*$|"  # cargo
+    r"^No test(?:s| files) found\b",  # jest, vitest
+    re.MULTILINE,
+)
+SOME_TESTS_RE = re.compile(
+    r"^Ran [1-9]\d* tests?\b|"
+    r"^ok\s+\S+\s+(?!.*\[no tests to run\])|"
+    r"\bExecuted [1-9]\d* tests?\b|\bTest run with [1-9]\d* tests?\b|"
+    r"^running [1-9]\d* tests?\s*$|"
+    r"\b[1-9]\d* passed\b",
+    re.MULTILINE,
+)
+
+
+def ran_no_tests(output: str) -> bool:
+    """True when a test runner reports success without having run a single test."""
+    return bool(ZERO_TESTS_RE.search(output)) and not SOME_TESTS_RE.search(output)
+
+
 def _utc_now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -55,7 +81,8 @@ def detect_verifiers(root: Path) -> Dict[str, Dict[str, object]]:
     root = root.resolve()
     verifiers: Dict[str, Dict[str, object]] = {}
 
-    has_py_tests = (root / "tests").is_dir() or any(root.glob("test_*.py"))
+    # A `tests` folder alone proves nothing: Swift, Go and Rust projects have one too.
+    has_py_tests = any(root.glob("test_*.py")) or any((root / "tests").rglob("test*.py"))
     pyproject = root / "pyproject.toml"
     pyproject_text = pyproject.read_text(encoding="utf-8", errors="replace") if pyproject.exists() else ""
 
@@ -273,27 +300,56 @@ def has_changes_since_check(root: Path, adhd_dir: Path) -> Tuple[bool, List[str]
     return (len(changed) > 0, changed)
 
 
-def _run_promoted_rules(root: Path, adhd_dir: Path) -> List[str]:
+def unreported_failure(adhd_dir: Path) -> Optional[str]:
+    """Say why the last check was not OK, once per check; None when it was OK or already said."""
+    lc_path = _last_check_path(adhd_dir)
+    try:
+        last = json.loads(lc_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(last, dict) or last.get("ok") is not False or last.get("reported"):
+        return None
+    last["reported"] = True
+    try:
+        lc_path.write_text(json.dumps(last, indent=2) + "\n", encoding="utf-8")
+    except OSError:
+        pass
+    if last.get("nothing_checked"):
+        return (
+            "The last `adhd check` found no tests, so nothing was checked. "
+            "Add a verifier, or tell the user plainly that nothing was tested."
+        )
+    failed = ", ".join(str(f) for f in (last.get("failed") or []))
+    return (
+        f"The last `adhd check` failed{f' ({failed})' if failed else ''}. "
+        "Fix it and check again, or tell the user plainly that it still fails."
+    )
+
+
+def _load_rules(adhd_dir: Path) -> List[Dict[str, object]]:
     rules_path = adhd_dir / "rules.json"
     if not rules_path.exists():
         return []
     try:
         data = json.loads(rules_path.read_text(encoding="utf-8"))
-        rules = data.get("rules", []) if isinstance(data, dict) else []
     except json.JSONDecodeError:
+        return []
+    rules = data.get("rules", []) if isinstance(data, dict) else []
+    return [r for r in rules if isinstance(r, dict) and r.get("pattern")]
+
+
+def _run_promoted_rules(root: Path, adhd_dir: Path) -> List[str]:
+    rules = _load_rules(adhd_dir)
+    if not rules:
         return []
 
     violations: List[str] = []
     fp = compute_workspace_fingerprint(root)
     for rule in rules:
-        if not isinstance(rule, dict):
-            continue
         pattern = str(rule.get("pattern", ""))
         glob_pat = str(rule.get("glob", "*"))
         message = str(rule.get("message", "Rule violation"))
         rule_id = str(rule.get("id", "R?"))
-        if not pattern:
-            continue
         try:
             rx = re.compile(pattern)
         except re.error:
@@ -337,6 +393,18 @@ def _resolve_verifier_cmd(
     return base_cmd
 
 
+def _run_verifier(work_root: Path, adhd_dir: Path, spec: str, cmd: Sequence[str]) -> Dict[str, object]:
+    """Run one verifier; a success that ran no tests at all counts as a failure."""
+    res = log_reducer.run_tracked(adhd_dir, cmd, cwd=work_root)
+    exit_code, text = int(res["exit_code"]), str(res["text"])
+    if exit_code == 0:
+        raw = Path(str(res["log_path"])).read_text(encoding="utf-8", errors="replace")
+        if ran_no_tests(log_reducer.strip_ansi(raw)):
+            exit_code = NO_TESTS_EXIT_CODE
+            text += f"Verifier {spec!r} finished, but no tests were run. Check its name or filter.\n"
+    return {"spec": spec, "exit_code": exit_code, "log_id": res["log_id"], "text": text}
+
+
 def _run_item_verifiers(
     work_root: Path,
     adhd_dir: Path,
@@ -361,16 +429,9 @@ def _run_item_verifiers(
                 }
             )
             continue
-        res = log_reducer.run_tracked(adhd_dir, cmd, cwd=work_root)
-        runs.append(
-            {
-                "spec": spec,
-                "exit_code": res["exit_code"],
-                "log_id": res["log_id"],
-                "text": res["text"],
-            }
-        )
-        if int(res["exit_code"]) != 0:
+        run = _run_verifier(work_root, adhd_dir, spec, cmd)
+        runs.append(run)
+        if run["exit_code"] != 0:
             all_ok = False
     return all_ok, runs
 
@@ -412,19 +473,14 @@ def run_check(
                         if not ok_i:
                             c_ok = False
                 elif "tests" in verifiers:
-                    res = log_reducer.run_tracked(
-                        c_adhd_dir, [str(x) for x in verifiers["tests"]["cmd"]], cwd=croot
+                    run = _run_verifier(
+                        croot, c_adhd_dir, "tests", [str(x) for x in verifiers["tests"]["cmd"]]
                     )
-                    c_runs.append(
-                        {
-                            "spec": "tests",
-                            "exit_code": res["exit_code"],
-                            "log_id": res["log_id"],
-                            "text": res["text"],
-                        }
-                    )
-                    if int(res["exit_code"]) != 0:
+                    c_runs.append(run)
+                    if run["exit_code"] != 0:
                         c_ok = False
+                elif not _load_rules(adhd_dir):
+                    c_ok = False  # Nothing was checked, so nothing passed.
                 if c_ok:
                     any_passed = True
                 cand_results.append(
@@ -449,10 +505,10 @@ def run_check(
     if not targets:
         # No contract items yet: run default `tests` verifier if present
         if "tests" in verifiers:
-            res = log_reducer.run_tracked(adhd_dir, [str(x) for x in verifiers["tests"]["cmd"]], cwd=root)
-            if int(res["exit_code"]) != 0:
+            run = _run_verifier(root, adhd_dir, "tests", [str(x) for x in verifiers["tests"]["cmd"]])
+            if run["exit_code"] != 0:
                 overall_ok = False
-            item_reports.append({"id": "(default)", "ok": int(res["exit_code"]) == 0, "runs": [res]})
+            item_reports.append({"id": "(default)", "ok": run["exit_code"] == 0, "runs": [run]})
     else:
         for item in targets:
             v_ok, runs = _run_item_verifiers(root, adhd_dir, item, verifiers)
@@ -470,8 +526,25 @@ def run_check(
             item_reports.append({"id": item["id"], "ok": passed, "runs": runs})
         _save_contract(adhd_dir, items)
 
+    nothing_checked = not item_reports and not _load_rules(adhd_dir)
+    if nothing_checked:
+        overall_ok = False
+
+    failed = ["tests" if r["id"] == "(default)" else str(r["id"]) for r in item_reports if not r["ok"]]
+    if not rules_passed:
+        failed.append("promoted rules")
     _last_check_path(adhd_dir).write_text(
-        json.dumps({"timestamp": now, "fingerprint": fp, "ok": overall_ok}, indent=2) + "\n",
+        json.dumps(
+            {
+                "timestamp": now,
+                "fingerprint": fp,
+                "ok": overall_ok,
+                "failed": failed,
+                "nothing_checked": nothing_checked,
+            },
+            indent=2,
+        )
+        + "\n",
         encoding="utf-8",
     )
     if overall_ok:
@@ -481,5 +554,6 @@ def run_check(
         "ok": overall_ok,
         "items": item_reports,
         "rule_violations": rule_violations,
+        "nothing_checked": nothing_checked,
         "diff_sha": diff_sha,
     }
