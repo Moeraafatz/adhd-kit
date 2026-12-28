@@ -1,14 +1,16 @@
-# Contributing to ADHD-kit
+# Contributing
 
-`adhd-kit` is MIT-licensed and open to everyone. Contributions follow strict engineering discipline: **zero external runtime dependencies, verifiable claims, minimal startup context tax, and TDD tests.**
+ADHD-kit is MIT licensed and open to contributions. Keep changes small, tested, and honest about what they measure.
 
-## Contribution Rules (Checked by CI)
-- **Python 3.9+ stdlib only** — Do not add `pip` dependencies to `scripts/`.
-- **Startup Surface Cap** — `AGENTS.md <= 100` lines, `skills/adhd*` frontmatter `<= 350` tokens, and combined startup surface `<= 1,000` tokens.
-- **TDD Required** — Add unit tests in `tests/test_*.py` for every bug fix or feature.
-- **Honest Evals Only** — Never put unverified or synthetic cost-saving percentages in `README.md`. Regenerate `eval/results.md` via `python3 scripts/adhd.py eval offline --write`.
+## Ground rules
 
-## Local Verification
+- Use only the Python 3.9+ standard library in `scripts/`.
+- Stay under the startup budget: `AGENTS.md` must be 100 lines or fewer, skill frontmatter 350 tokens or fewer, and the combined startup surface 1,000 tokens or fewer.
+- Add a test in `tests/test_*.py` for every bug fix or new feature.
+- Do not put made up cost savings in `README.md`. Regenerate `eval/results.md` with the offline eval when metrics change.
+
+## Before opening a PR
+
 ```bash
 bash -n install.sh
 python3 scripts/adhd.py audit skills --max-startup-tokens 350

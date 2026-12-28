@@ -1,124 +1,165 @@
 # ADHD-kit
 
-> **The coping system for forgetful AI agents.**
+**The coping system for forgetful AI agents.**
 
-`adhd-kit` is a free, MIT-licensed, zero-dependency agent harness for **Claude Code, Antigravity, OpenAI Codex CLI, Cursor, Gemini CLI, and GitHub Copilot**.
+I built this because coding agents have the same problem people with ADHD know well: working memory runs out. After a long session the agent forgets a decision it made twenty minutes ago, loses the one real error in a wall of test output, tries an approach it already ruled out, and calls the task finished before the tests pass.
 
-AI coding agents exhibit the same executive-function limits that everyday productivity scaffolding solves: narrow working memory, context rot over long runs, forgetting earlier decisions across resets, declaring "done" too early, and rationalizing broken work instead of checking it. The name **ADHD-kit** borrows the proven, practical coping tools people use to work reliably — writing things down externally, verifying against checklists, breaking work into small chunks, repeating goals where you see them, having an independent check, and removing distractions — with deep respect for people who live with ADHD.
+ADHD-kit gives the agent a small external system. It writes decisions and dead ends down, keeps the current goal where it can see it, breaks work into checkable items, and lets a verifier decide when an item is actually done. It is Python 3.9+ standard library only, so there is nothing to install with pip.
 
----
+## What it does
 
-## What It Builds (v1.1: Core + Code Pack + Visual Pack)
+- **Append-only memory** in `.adhd/memory.jsonl`. Goals, constraints, decisions, facts, dead ends, lessons, and questions are appended as itemized records. New records supersede old ones instead of rewriting history. File anchors use SHA-256 so stale facts get flagged, and BM25 recall works with the standard library. Recall matches words in any language, including Arabic spelling variants and common word endings. It does not understand meaning, so when few items match it also lists other active ones for the agent to scan.
+- **Anchor-preserving command logs.** `adhd run` saves the full command output under `.adhd/logs/` and returns the useful parts: errors, `file:line` references, failures, and summaries. Short failures come back whole. The useful lines are found by pattern, so an unusual tool can still say something the short version misses. `adhd log` lets you search the saved output later without running the command again.
+- **Contract items and verifiers.** `adhd contract add` creates one testable item at a time. `adhd check` runs its verifiers, the test-tamper guard, and any promoted rules. Only `adhd check` sets `passes: true`. If there is nothing to check, or the test command runs zero tests, the check is not OK.
+- **Ranked repo map.** `adhd map` indexes symbols and references, caches the index by file mtime and size, and ranks files with Personalized PageRank using your focus files and dirty files as seeds.
+- **Deterministic brief.** `adhd brief` prints a seven section handoff with the goal at the end and no wall clock timestamps. Pinned constraints and open failures stay in the brief when the budget gets tight.
+- **Learning loop.** `adhd deadend`, `adhd lesson`, `adhd recipe`, and `adhd promote` turn repeated mistakes into regex and glob rules that `adhd check` enforces.
+- **Lifecycle hooks.** The installer adds non-destructive hooks for Claude Code, Antigravity, and OpenAI Codex CLI. They stay dormant in folders that do not contain `.adhd/`. The agent is held back once when it tries to finish after changing files without a new check, or after a check that failed. Test and build commands are wrapped with `adhd run`. In Claude Code and Antigravity they still go through your permission prompt, so you may be asked again for a command you had already allowed. In the `auto` and `dontAsk` modes of Claude Code the hook only gives a tip. Codex CLI asks you to review and trust new hooks once in `/hooks`.
+- **Visual pack.** `adhd visual init` creates `design-tokens.json` and records it as a pinned constraint. `adhd visual lint` flags hardcoded colors and sizes in CSS, SCSS, TSX, JSX, and SVG that are not in the token file. `adhd visual manifest` writes `.adhd/asset-manifest.json` with SHA-256 hashes, formats, dimensions, and editable purpose, source, and license fields. `adhd visual verify` catches missing, changed, or unlisted assets.
 
-1. **Append-Only Bi-Temporal Memory (`.adhd/memory.jsonl`)** — Itemized records (`goal`, `constraint`, `decision`, `fact`, `deadend`, `lesson`, `open_question`) with `supersedes` deltas (never rewriting history), SHA-256 file-anchor staleness detection (`adhd stale`), calibrated `verified`/`inferred`/`unknown` confidence, and pure-stdlib BM25 recall (`adhd recall`) in any language, with Arabic spelling and common word endings handled. It matches words, not meaning, so it also lists other active items for the agent to scan.
-2. **Anchor-Preserving Command Runner (`adhd run` & `adhd log`)** — Saves full raw command output untouched under `.adhd/logs/<id>.log` and returns the error lines, `file:line` references, assertion diffs, the end of the output and the summary. Short failures come back whole. Lines are recognised by pattern, so an unusual tool can still say something the short version misses: query the saved log (`adhd log`) instead of re-running.
-3. **Contract Checklists & Verifiers (`adhd contract` & `adhd check`)** — Auto-detects `pytest`/`unittest`, `npm`/`pnpm test`, `tsc`, `eslint`, `ruff`/`mypy`, `go test`, `cargo test`, and `swift test`. **Only `adhd check`** can flip `passes: true` (recording log ID, timestamp, workspace hash, and promoted rule checks). A check that finds nothing to run, or a test command that runs zero tests, is reported as not OK. Supports Best-of-N `--candidates`.
-4. **Task-Seeded Ranked Repo Map (`adhd map`)** — Multi-language symbol + reference extractor cached incrementally by `(mtime_ns, size)` under `.adhd/index/repo_index.json`, ranked via Personalized PageRank seeded by `--focus` and dirty files.
-5. **Deterministic Cache-Safe Brief (`adhd brief`)** — 7-section layout (static map pointer first, goal recited last, zero wall-clock timestamps) where pinned invariants and open failures are never dropped.
-6. **Learning Loop (`adhd deadend`, `adhd lesson`, `adhd recipe`, `adhd promote`)** — Turns dead ends into cross-project lessons (`~/.adhd/library/`), successes into reusable recipes, and repeated mistakes into regex/glob rules enforced by `adhd check`.
-7. **Multi-Host Lifecycle Hooks (`adhd hook`)** — Non-destructive hook installation for **Claude Code** (`.claude/settings.json`), **Antigravity** (`.agents/hooks.json` / `~/.gemini/config/hooks.json`), and **OpenAI Codex CLI** (`.codex/hooks.json` / `~/.codex/hooks.json`), including `SessionStart` brief injection, single-command `PreToolUse` wrapping, `PostToolUse` test-tamper guard, and a `Stop` guard that holds the agent back once when files changed since the last check, or when the last check failed. A settings file that is not valid JSON is left untouched. In Claude Code and Antigravity a wrapped command still goes through your permission prompt, so you may be asked again for a command you had already allowed; in Claude Code's `auto` and `dontAsk` modes the hook only gives a tip. **Dormant in any folder without `.adhd/`.** Codex CLI requires a one-time `/hooks` review to trust newly installed hooks.
-8. **Visual Pack (`adhd visual`, v1.1)** — `design-tokens.json` (`colors`, `type_scale`, `spacing`, `radii`) as pinned constraints, `adhd visual lint` flagging hard-coded colors/sizes in CSS/SCSS/TSX/JSX/SVG not in tokens, and a deterministic `.adhd/asset-manifest.json` (`adhd visual manifest` / `verify`) recording SHA-256, format, dimensions (PNG/JPEG/GIF/WebP/SVG/ICO parsed with stdlib), and preserved `purpose`/`source`/`license` metadata. Registers `visual_tokens` and `visual_assets` verifiers for `adhd check`.
+The repo also ships skills for `adhd`, `adhd-brainstorm`, `adhd-research`, `adhd-code`, and `adhd-visual`, plus rules for Cursor and GitHub Copilot.
 
-> **Roadmap:** Writing pack (story bible + temporal continuity verifier) lands next; the Visual pack shipped in v1.1 (item 8). Core schemas already carry entity tags and bi-temporal fields so Writing plugs in without breaking changes.
+## Install
 
----
-
-## Honesty Boundary
-
-Host agents own their conversation transcripts. `adhd-kit` **cannot** delete or edit messages already inside the host's context window. It **can** control:
-- what enters context (reduced logs, ranked maps, BM25 recall),
-- what the agent reads at session start and after compaction (`adhd brief` via hooks),
-- what gets rewritten, flagged, or blocked at tool boundaries (`PreToolUse`, test-tamper `PostToolUse`, single-block `Stop`),
-- what counts as verified done (`adhd check`).
-
----
-
-## Verified Offline Integrity Evals (`$0`, Reproducible)
-
-Run `python3 scripts/adhd.py eval offline --write` to reproduce [`eval/results.md`](eval/results.md) locally in `<2` seconds with zero API keys:
-
-| Probe | Metric | Result | Pass Gate | Status |
-| :--- | :--- | :--- | :--- | :--- |
-| Command Output Reducer | Hand-picked error lines kept, 6 sample logs | **17/17 (100%)** (size ratio 8.6%) | 100% | PASS |
-| Append-Only Memory (BM25) | Recall@3 / Supersession leaks / Staleness | **100%** / **0** / **100%** | >=90% / 0 / 100% | PASS |
-| Ranked Repo Map (PageRank) | Target dependency hit rate @ 220 tok | **100%** vs 0% unranked | > unranked | PASS |
-| Cache-Safe Brief | Byte determinism / Pinned survival @ 75 tok | **100%** / **100%** | 100% / 100% | PASS |
-| Startup Context Surface | `AGENTS.md` + `skills/adhd*` frontmatter | **797 tok** (34L + 260 tok skills) | <=1000 tok (<=350 skills, <=100L) | PASS |
-
-### Live Success-Adjusted Benchmarks (Opt-In, Owner-Triggered)
-
-Token shrinkage alone does not guarantee lower API spend (see *Token Reduction Is Not Cost Reduction*, arXiv:2607.12161). `adhd-kit` therefore makes **no** synthetic API cost claims. To measure real `cost_per_solved_task` and `pass^k` (`k=3`) across 10 self-contained seeded-bug repos graded by isolated hidden holdout tests:
+Clone the repo, then run the installer against your project:
 
 ```bash
-# Free $0 CI smoke test (verifies honest solver vs. test-deleting cheater guard)
-python3 scripts/adhd.py eval live --mock --task-limit 3 --k 2
+git clone https://github.com/Moeraafatz/adhd-kit.git
+cd adhd-kit
 
-# Opt-in live benchmark (spends real API/subscription quota)
-python3 scripts/adhd.py eval live --agent claude --k 3 --max-budget-usd 2.0
-python3 scripts/adhd.py eval live --agent agy --k 3
-```
-
----
-
-## Quickstart & Install
-
-Zero dependencies — **Python 3.9+ standard library only**.
-
-```bash
-# Project install (skills + .adhd/bin/adhd.py + Claude Code, Antigravity & Codex hooks)
+# skills, CLI, and hooks for Claude Code, Codex CLI, Cursor, Gemini CLI,
+# Antigravity, and Copilot
 ./install.sh --target all --scope project --pack code --dir /path/to/your-repo
 
-# Add the Visual pack (design-token lint + asset manifest)
+# include the visual pack as well
 ./install.sh --target all --scope project --pack code,visual --dir /path/to/your-repo
 
-# Global install (hooks remain dormant in any repo until you run `adhd init`)
+# install for the current user instead of one project
 ./install.sh --target all --scope global --pack code
 
-# Clean non-destructive uninstall (preserves your own hooks and settings)
+# remove what the installer added
 ./install.sh --target all --scope project --dir /path/to/your-repo --uninstall
 ```
 
-> **Codex CLI:** After installing, open `/hooks` inside Codex once to review and trust the ADHD-kit hooks. Codex skips new or changed non-managed hooks until they are trusted; skills under `.agents/skills/` work without approval.
+The installer copies skills, Cursor and Copilot rules, `.adhd/bin/adhd.py`, and the hook configuration. It does not overwrite an existing `AGENTS.md` or Copilot instructions file. If a hook settings file is not valid JSON, the installer leaves it untouched, tells you, and stops.
 
-### Core CLI Commands
+After installing, open `/hooks` in Codex CLI once if you want it to run the hooks. Codex skips new or changed non-managed hooks until you trust them. Skills under `.agents/skills/` work without that step.
+
+## How to use it
+
+Start by setting the goal and one or two constraints:
 
 ```bash
-# 1. Initialize workspace (creates .adhd/, auto-detects verifiers, snapshots test files)
-python3 .adhd/bin/adhd.py init --goal "Ship feature X" --constraint "Python 3.9+ stdlib only"
+python3 .adhd/bin/adhd.py init --goal "Add CSV export to the reports page" --constraint "Python 3.9+ stdlib only"
+python3 .adhd/bin/adhd.py contract add --desc "CSV export escapes commas and quotes" --verify tests --effort high
+python3 .adhd/bin/adhd.py brief
+```
 
-# 2. Add testable contract items and verify (only `adhd check` sets passes=true)
-python3 .adhd/bin/adhd.py contract add --desc "Parser handles edge case" --verify tests --effort high
-python3 .adhd/bin/adhd.py check F1
+`adhd init` creates `.adhd/`, detects the project's verifiers, and snapshots test files so the tamper guard can spot changes. `adhd brief` shows the short map pointer, current constraints, open failures, contract status, and goal.
 
-# 3. Map relevant files, run noisy commands, inspect saved logs
-python3 .adhd/bin/adhd.py map --focus src/parser.py --budget 1800
+When you are ready to work, map the relevant files before reading the whole repo:
+
+```bash
+python3 .adhd/bin/adhd.py map --focus src/export.py --budget 1800
+```
+
+Run noisy commands through `adhd run` so raw output is kept on disk and only the useful part comes back:
+
+```bash
 python3 .adhd/bin/adhd.py run -- pytest -q
-python3 .adhd/bin/adhd.py log run-0001 --grep AssertionError --around 2
+python3 .adhd/bin/adhd.py log run-0001 --grep FAILED --around 2
+```
 
-# 4. Append-only memory, supersession, staleness, BM25 recall, and deterministic brief
-python3 .adhd/bin/adhd.py remember --kind decision --text "Use ast" --why "Exact line spans" --anchor src/parser.py:1-40
+Record decisions, facts, and dead ends as you go:
+
+```bash
+python3 .adhd/bin/adhd.py remember --kind decision --text "Use the csv module" --why "It handles quoting rules" --anchor src/export.py:1-40
 python3 .adhd/bin/adhd.py stale
-python3 .adhd/bin/adhd.py recall "parser line spans"
-python3 .adhd/bin/adhd.py brief --budget 600
+python3 .adhd/bin/adhd.py recall "csv quoting"
+```
 
-# 5. Learning loop & migration from legacy occam-kit
-python3 .adhd/bin/adhd.py deadend --tried "Regex parser" --why "Broke on nested defs"
-python3 .adhd/bin/adhd.py lesson --text "Use ast for Python syntax" --tag python --global
-python3 .adhd/bin/adhd.py promote L1 --pattern "print\\(" --glob "src/*.py" --message "Use logging instead of print()"
+Pick one failing contract item and verify it:
+
+```bash
+python3 .adhd/bin/adhd.py contract list
+python3 .adhd/bin/adhd.py check F1
+```
+
+If a check fails twice, try more than one candidate directory:
+
+```bash
+python3 .adhd/bin/adhd.py check F1 --candidates ../fix-a,../fix-b
+```
+
+When a mistake repeats, turn it into a rule:
+
+```bash
+python3 .adhd/bin/adhd.py deadend --tried "String join for CSV rows" --why "Missed embedded quotes"
+python3 .adhd/bin/adhd.py lesson --text "Use the csv module for CSV output" --tag python --global
+python3 .adhd/bin/adhd.py promote L1 --pattern "join\(.*," --glob "src/*.py" --message "Use csv.writer instead of joining strings"
+```
+
+If you are moving a project over from the old occam-kit layout:
+
+```bash
 python3 .adhd/bin/adhd.py migrate
+```
 
-# 6. Visual pack: tokens, lint, asset manifest, verify
+### Visual pack
+
+After installing with `--pack code,visual` or `--pack all`:
+
+```bash
 python3 .adhd/bin/adhd.py visual init
 python3 .adhd/bin/adhd.py visual lint
 python3 .adhd/bin/adhd.py visual manifest
 python3 .adhd/bin/adhd.py visual verify
 ```
 
----
+`visual init` writes a starter `design-tokens.json`. Replace its values with your own colors, type scale, spacing, and radii. `visual lint` exits with status 1 when it finds hardcoded values that are not in the token file. If a line is a real exception, add `visual-ignore` in a comment on that line.
 
-## Scientific Foundations & Verification
+`visual manifest` writes `.adhd/asset-manifest.json`. You can fill in the `purpose`, `source`, and `license` fields by hand; the next manifest run keeps them. `visual verify` fails if an asset is missing, changed, or new and unlisted. Both commands register contract verifiers so `adhd check` can enforce them.
 
-Design and research references live in [`docs/superpowers/specs/2026-12-26-adhd-kit-design.md`](docs/superpowers/specs/2026-12-26-adhd-kit-design.md) and [`skills/adhd/references/research-foundations.md`](skills/adhd/references/research-foundations.md).
+## Evals
+
+The offline eval is deterministic, runs locally in under two seconds, and needs no API keys:
+
+```bash
+python3 scripts/adhd.py eval offline --write
+```
+
+It writes the table below to `eval/results.md`.
+
+| Probe | What it measures | Result | Pass gate | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| Command Output Reducer | Hand-picked error lines kept in 6 sample logs | 17/17 (100%), size ratio 8.6% | 100% | PASS |
+| Append-Only Memory (BM25) | Recall@3, supersession leaks, staleness | 100%, 0 leaks, 100% | >=90%, 0, 100% | PASS |
+| Ranked Repo Map (PageRank) | Target dependency hit rate at 220 tokens | 100% vs 0% unranked | > unranked | PASS |
+| Cache-Safe Brief | Byte determinism and pinned survival at 75 tokens | 100% and 100% | 100% and 100% | PASS |
+| Startup Context Surface | `AGENTS.md` lines and `skills/adhd*` frontmatter | 797 tokens (34 lines and 260 skill tokens) | <=1000 tokens, <=350 skill tokens, <=100 lines | PASS |
+
+The live benchmark spends real quota, so it is opt in. There is a free mock mode for checking the pipeline:
+
+```bash
+# free smoke test of the live benchmark pipeline
+python3 scripts/adhd.py eval live --mock --task-limit 3 --k 2
+
+# real runs
+python3 scripts/adhd.py eval live --agent claude --k 3 --max-budget-usd 2.0
+python3 scripts/adhd.py eval live --agent agy --k 3
+```
+
+Token reduction is not the same thing as lower API cost. The live benchmark reports cost per solved task and pass^k from real runs instead of estimating savings from token counts.
+
+## What it can and cannot do
+
+ADHD-kit cannot edit or delete messages that are already in a host agent's context. It can control what the agent sees next: reduced logs, ranked maps, BM25 recall, the brief injected at session start and after compaction, tool guards, and what counts as verified done.
+
+## Development
+
+The design notes live in [`docs/superpowers/specs/2026-12-26-adhd-kit-design.md`](docs/superpowers/specs/2026-12-26-adhd-kit-design.md). Research references live in [`skills/adhd/references/research-foundations.md`](skills/adhd/references/research-foundations.md). Contribution rules are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+Run these before sending a change:
 
 ```bash
 bash -n install.sh
@@ -128,4 +169,4 @@ python3 scripts/adhd.py eval offline --write
 python3 scripts/adhd.py eval live --mock --task-limit 3 --k 2
 ```
 
-MIT License — see [`LICENSE`](LICENSE).
+MIT License. See [`LICENSE`](LICENSE).
