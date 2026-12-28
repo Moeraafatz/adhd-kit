@@ -18,7 +18,7 @@ Usage:
   adhd [--root DIR] lesson --text "..." [--why "..."] [--tag "..."] [--global]
   adhd [--root DIR] recipe <save|list> ...
   adhd [--root DIR] promote <LESSON_ID> --pattern '<re>' --glob '<glob>' --message '<hint>'
-  adhd [--root DIR] brief [--budget 600]
+  adhd [--root DIR] brief [--budget 600] [--mode full|minimal|auto]
   adhd hook [--host claude|antigravity|codex] <Event | install | remove>
   adhd [--root DIR] eval <offline [--write] | live --agent claude|agy [--k 3] [--task-limit N] [--mock]>
   adhd [--root DIR] cite <file> [--strict]
@@ -439,8 +439,9 @@ def _cmd_promote(root: Path, rest: List[str]) -> int:
 def _cmd_brief(root: Path, rest: List[str]) -> int:
     p = argparse.ArgumentParser(prog="adhd brief")
     p.add_argument("--budget", type=int, default=600)
+    p.add_argument("--mode", choices=brief.VALID_BRIEF_MODES, default="full")
     ns = p.parse_args(rest)
-    res = brief.render_brief(root, root / ".adhd", budget=ns.budget)
+    res = brief.render_brief(root, root / ".adhd", budget=ns.budget, mode=ns.mode)
     sys.stdout.write(str(res["text"]))
     return 0
 

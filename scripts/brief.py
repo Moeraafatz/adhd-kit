@@ -46,13 +46,21 @@ def _agents_map_pointer(root: Path) -> str:
     return f"- `AGENTS.md` (sections: {sec_str}) — read on demand."
 
 
+VALID_BRIEF_MODES = ("full", "minimal", "auto")
+MINIMAL_BUDGET_TOKENS = 80
+
+
 def render_brief(
     root: Path,
     adhd_dir: Path,
     budget: int = 600,
     global_dir: Optional[Path] = None,
+    mode: str = "full",
+    session_source: Optional[str] = None,
 ) -> Dict[str, object]:
-    """Render deterministic 7-section session brief obeying pinned-never-dropped budget."""
+    """Render deterministic session brief (`full`, `minimal`, or `auto`) obeying pinned-never-dropped."""
+    if mode not in VALID_BRIEF_MODES:
+        raise ValueError(f"Invalid brief mode {mode!r}; expected one of {VALID_BRIEF_MODES}")
     root = root.resolve()
     all_items, warnings = memory_store.load_effective_items(adhd_dir, include_inactive=True)
     active = [i for i in all_items if i.get("status") == "active"]
@@ -60,6 +68,54 @@ def render_brief(
 
     goals = [i for i in active if i.get("kind") == "goal"]
     goal_text = str(goals[-1]["text"]) if goals else "(no goal set — run `adhd init --goal ...`)"
+
+    c_items = contract.load_contract(adhd_dir)
+    passed = [c for c in c_items if c.get("passes")]
+    failing = [c for c in c_items if not c.get("passes")]
+    next_item = failing[0] if failing else None
+    open_failures = log_reducer.list_open_failures(adhd_dir)
+
+    non_goal_active = [i for i in active if i.get("kind") != "goal"]
+    resolved_mode = mode
+    if mode == "auto":
+        is_clean_cold_start = (
+            session_source != "compact"
+            and len(failing) == 0
+            and len(open_failures) == 0
+            and len(stale) == 0
+            and len(non_goal_active) < 4
+        )
+        resolved_mode = "minimal" if is_clean_cold_start else "full"
+
+    if resolved_mode == "minimal":
+        pinned_constraints = sorted(
+            [
+                i
+                for i in active
+                if i.get("kind") == "constraint" or (bool(i.get("pinned")) and i.get("kind") != "goal")
+            ],
+            key=lambda i: str(i.get("id", "")),
+        )
+        constraint_str = (
+            "; ".join(str(i["text"]) for i in pinned_constraints)
+            if pinned_constraints
+            else "none"
+        )
+        minimal_lines = [
+            "# ADHD Brief (Minimal)",
+            f"- **Goal:** {goal_text}",
+            f"- **Constraints:** {constraint_str}",
+            "- Run `adhd brief --mode full` or `adhd recall \"<q>\"` if you need history.",
+        ]
+        minimal_text = "\n".join(minimal_lines) + "\n"
+        minimal_tokens = estimate_tokens(minimal_text)
+        return {
+            "text": minimal_text,
+            "tokens": minimal_tokens,
+            "budget": MINIMAL_BUDGET_TOKENS,
+            "pinned_exceeded": minimal_tokens > MINIMAL_BUDGET_TOKENS,
+            "mode_used": "minimal",
+        }
 
     pinned_constraints_decisions = [
         i
@@ -89,11 +145,6 @@ def render_brief(
     pinned_constraints_decisions.sort(key=lambda i: str(i.get("id", "")))
     unpinned_decisions.sort(key=lambda i: str(i.get("id", "")))
 
-    c_items = contract.load_contract(adhd_dir)
-    passed = [c for c in c_items if c.get("passes")]
-    failing = [c for c in c_items if not c.get("passes")]
-    next_item = failing[0] if failing else None
-
     query_parts = [str(c.get("desc", "")) for c in failing[:3]] or [goal_text]
     pinned_ids = {str(i.get("id", "")) for i in pinned_lib_items}
     matched_lib = [
@@ -103,8 +154,6 @@ def render_brief(
         )
         if str(e.get("id", "")) not in pinned_ids
     ]
-
-    open_failures = log_reducer.list_open_failures(adhd_dir)
 
     # Mandatory (pinned) core skeleton — never dropped even if over budget
     s1 = ["## 1. Map Pointer", _agents_map_pointer(root)]
@@ -196,6 +245,7 @@ def render_brief(
             "tokens": estimate_tokens(final_text),
             "budget": budget,
             "pinned_exceeded": True,
+            "mode_used": "full",
         }
 
     # Greedily add optional sections within budget: stale -> lessons/recipes -> unpinned decisions
@@ -224,4 +274,5 @@ def render_brief(
         "tokens": estimate_tokens(final_text),
         "budget": budget,
         "pinned_exceeded": False,
+        "mode_used": "full",
     }

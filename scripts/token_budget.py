@@ -238,9 +238,9 @@ def audit_skills_dir(
 def audit_startup_surface(
     root: Path,
     skills_dir: Optional[Path] = None,
-    max_total_tokens: int = 1000,
+    max_total_tokens: int = 600,
     max_skill_tokens: int = 350,
-    max_agents_lines: int = 100,
+    max_agents_lines: int = 25,
     prefix: Optional[str] = "adhd",
 ) -> Dict[str, object]:
     """Audit AGENTS.md line/token budget plus skill frontmatter startup tax."""
