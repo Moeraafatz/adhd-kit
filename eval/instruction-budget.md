@@ -2,13 +2,47 @@
 
 All six skills retain their existing local guides and templates. Routine tasks use the main instructions alone when the host honors selective loading. No setup, external API or paid add-on is needed for the skills themselves.
 
-## Reproduce the two comparisons
+## Count the text directly
 
-Run `python3 tools/measure_skills.py` from the repository root. This uses the repository's [estimator](../scripts/token_budget.py), prints the counts and regenerates both README charts offline. Each [baseline](baselines/) stores the full text of each historical SKILL.md keyed by folder name. These JSON files are excluded from the installable packages.
+[Raw CSV](skill-characters.csv) · [Measurement code](../tools/proof.py) · [Original GitHub files](https://github.com/Moeraafatz/adhd-kit/tree/2bc43a8abddaa733bd7c4ddea382d68888250e59/skills)
+
+Each label consists of a skill name, a colon, a space and its parsed description. Count Unicode code points in each label and add them. The body is the text returned by the same frontmatter parser, with line endings normalized and leading blank lines removed. The results apply to these strings, independent of any model tokenizer.
+
+![Names and descriptions fell from 1,033 characters to 645](../docs/images/discovery.svg)
+
+The reduction is `(1,033 − 645) / 1,033 = 37.6%` rounded to one decimal place. For a host that loads every label and one selected body, the following sums illustrate what could enter the prompt. They exclude host instructions, additional formatting, optional guides, prior messages, tool output and responses.
+
+| Selected skill | Old body | Current body | Old labels + body | Current labels + body |
+| --- | ---: | ---: | ---: | ---: |
+| Core | 1,891 | 1,244 | 2,924 | 1,889 |
+| Brainstorm | 843 | 1,190 | 1,876 | 1,835 |
+| Research | 837 | 1,189 | 1,870 | 1,834 |
+| Code | 1,013 | 1,238 | 2,046 | 1,883 |
+| Visual | 1,586 | 1,177 | 2,619 | 1,822 |
+| Creative | — | 1,903 | — | 2,548 |
+
+A host with just one skill installed can tell a different story. With only Research, the label and body grew from 1,024 to 1,290 characters. The smaller catalog helps most when several skills are available together. No actual session costs were measured.
+
+### Check the published files
+
+Run from the repository root with Python 3.9 or newer. The first command compares generated files with the checked-in copies without rewriting them. The second also checks each ZIP against the corresponding skill sources and license.
+
+```sh
+python3 tools/proof.py --check
+python3 -m unittest discover -s tests -p test_standalone_skills.py
+```
+
+For the baseline, compare the five JSON values in [v1.2.0.json](baselines/v1.2.0.json) with the matching `skills/<name>/SKILL.md` files at commit `2bc43a8`. With just the ZIPs and [SHA256SUMS](../packages/SHA256SUMS) downloaded, run `shasum -a 256 -c SHA256SUMS` from the package directory on macOS or `sha256sum -c SHA256SUMS` on Linux. A match checks file integrity against this manifest.
+
+## Estimated tokens
+
+Run `python3 tools/measure_skills.py` from the repository root. This uses the repository's [estimator](../scripts/token_budget.py), prints the counts and regenerates both estimated-token charts offline. Each [baseline](baselines/) stores the full text of each historical SKILL.md keyed by folder name. These JSON files are excluded from the installable packages.
 
 For each file, parse the header and body, estimate the characters in `name: description` and in the body separately, then round each estimate up after dividing by four. Add the rounded values. Percentage change is 100 × (current − baseline) / baseline. Different tokenizers, languages and host formatting can change actual counts.
 
 ### GitHub [v1.2.0](https://github.com/Moeraafatz/adhd-kit/tree/2bc43a8abddaa733bd7c4ddea382d68888250e59/skills) versus the current files
+
+![Estimated tokens for five matching skill bodies](../docs/images/skills-v1.2.0.svg)
 
 | Main instructions | GitHub | Current | Change |
 | --- | ---: | ---: | ---: |
@@ -26,6 +60,8 @@ The old five depended on external tools. Their replacements supply instructions 
 ### Prior standalone development draft versus the current files
 
 The draft was an intermediate version of the same six skills. These percentages describe editing progress during development.
+
+![Estimated tokens for all six skills against the previous standalone draft](../docs/images/skills-draft.svg)
 
 | Main instructions | Draft estimate | Current estimate |
 | --- | ---: | ---: |

@@ -1,0 +1,12 @@
+version,skill,name_description_chars,body_chars,all_names_and_descriptions_chars,all_names_plus_one_body_chars
+v1.2.0,adhd,184,1891,1033,2924
+v1.2.0,adhd-brainstorm,204,843,1033,1876
+v1.2.0,adhd-research,187,837,1033,1870
+v1.2.0,adhd-code,189,1013,1033,2046
+v1.2.0,adhd-visual,269,1586,1033,2619
+current,adhd,100,1244,645,1889
+current,adhd-brainstorm,114,1190,645,1835
+current,adhd-research,101,1189,645,1834
+current,adhd-code,102,1238,645,1883
+current,adhd-visual,103,1177,645,1822
+current,adhd-creative,125,1903,645,2548

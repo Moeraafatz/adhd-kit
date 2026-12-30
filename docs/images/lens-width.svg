@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="354" viewBox="0 0 1000 354" role="img">
+<title>Horizontal coverage at two metres on a 36 mm wide sensor</title>
+<desc>Longer focal lengths cover less width at the same camera position.</desc>
+<rect width="1000" height="354" fill="#101722" rx="12"/>
+<g font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#f4f7fb">
+<text x="32" y="45" font-size="26" font-weight="bold">Frame width at 2 m</text>
+<text x="968" y="45" text-anchor="end" fill="#b7c4d5">36 mm sensor width  ·  landscape</text>
+<text x="32" y="105">24 mm</text>
+<rect x="163" y="86" width="540.00" height="20" rx="3" fill="#56e4c5"/>
+<text x="836" y="105" text-anchor="end">3.00 m</text>
+<text x="968" y="105" fill="#b7c4d5" text-anchor="end">73.7°</text>
+<text x="32" y="157">35 mm</text>
+<rect x="163" y="138" width="370.29" height="20" rx="3" fill="#56e4c5"/>
+<text x="836" y="157" text-anchor="end">2.06 m</text>
+<text x="968" y="157" fill="#b7c4d5" text-anchor="end">54.4°</text>
+<text x="32" y="209">50 mm</text>
+<rect x="163" y="190" width="259.20" height="20" rx="3" fill="#56e4c5"/>
+<text x="836" y="209" text-anchor="end">1.44 m</text>
+<text x="968" y="209" fill="#b7c4d5" text-anchor="end">39.6°</text>
+<text x="32" y="261">85 mm</text>
+<rect x="163" y="242" width="152.47" height="20" rx="3" fill="#56e4c5"/>
+<text x="836" y="261" text-anchor="end">0.85 m</text>
+<text x="968" y="261" fill="#b7c4d5" text-anchor="end">23.9°</text>
+<text x="32" y="319" font-size="20" fill="#b7c4d5">Horizontal angle of view   /   Ideal rectilinear projection, no crop</text></g></svg>

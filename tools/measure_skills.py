@@ -1,4 +1,4 @@
-"""Rebuild the README charts offline. Only the main skill files are counted."""
+"""Rebuild the estimated-token charts offline. Only the main skill files are counted."""
 import json
 import sys
 from pathlib import Path
@@ -10,7 +10,7 @@ from token_budget import estimate_tokens, parse_frontmatter
 
 SKILLS = {"adhd": "Core", "adhd-brainstorm": "Brainstorm", "adhd-research": "Research",
           "adhd-code": "Code", "adhd-visual": "Visual", "adhd-creative": "Creative"}
-INK, OLD, NEW = "#103b37", "#af4915", "#12645a"
+INK, OLD, NEW = "#eef3fb", "#b1c0d3", "#56e4c5"
 
 
 def measure(files):
@@ -39,7 +39,7 @@ def chart(version):
     svg = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 {height}" width="960" height="{height}" role="img">',
            f'<title>Estimated tokens per instruction body compared with {label}</title>',
            '<desc>' + escape(" | ".join(f"{name} {a} to {b}" for name, a, b in rows)) + '</desc>',
-           '<rect width="100%" height="100%" fill="#fbf5e8" rx="16"/>',
+           f'<rect width="960" height="{height}" fill="#101722" rx="16"/>',
            '<g font-family="Arial, Helvetica, sans-serif" font-size="20">']
 
     def text(x, y, content, color=INK, size=20, weight=500, align="start"):
@@ -55,7 +55,7 @@ def chart(version):
     scale = 274 / max(max(a, b) for _, a, b in rows)
     for i, (name, before, after) in enumerate(rows + [("Total", *total)]):
         y = 130 + 60 * i
-        svg.append(f'<path d="M30 {y-31}H930" stroke="#cfc9ba"/>')
+        svg.append(f'<path d="M30 {y-31}H930" stroke="#314154"/>')
         text(30, y+7, name, weight=700)
         if i < len(rows):
             for count, offset, color in [(before, -13, OLD), (after, 2, NEW)]:

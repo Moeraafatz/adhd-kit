@@ -121,9 +121,48 @@ class StandaloneSkills(unittest.TestCase):
     def test_readme_links_and_downloads(self):
         root = SKILLS.parent
         raw = "https://raw.githubusercontent.com/Moeraafatz/adhd-kit/main/"
-        for page in ("README.md", "docs/developer-tools.md", "eval/instruction-budget.md"):
+        for page in ("README.md", "docs/arabic.md", "docs/examples.md", "docs/developer-tools.md", "eval/instruction-budget.md"):
             source = root / page
             for href in re.findall(r"\]\(([^)]+)\)", source.read_text(encoding="utf-8")):
                 target = href.removeprefix(raw)
                 if not target.startswith(("https://", "#")):
-                    self.assertTrue((source.parent / target.split("#")[0]).exists(), href)
+                    base = root if href.startswith(raw) else source.parent
+                    self.assertTrue((base / target.split("#")[0]).exists(), href)
+
+    def test_proof_files_and_current_readme(self):
+        import xml.etree.ElementTree as ET
+        from tools.proof import artifacts, inputs, index_size
+
+        old, new = inputs()
+        self.assertEqual(set(old), NAMES - {"adhd-creative"})
+        self.assertEqual(set(new), NAMES)
+        self.assertEqual((index_size(old), index_size(new)), (1033, 645))
+        old_size = sum(t[1] for t in old.values())
+        same_size = sum(new[k][1] for k in old)
+        full_size = sum(t[1] for t in new.values())
+        self.assertEqual((old_size, same_size, full_size), (6170, 6038, 7941))
+        root = SKILLS.parent
+        readme = (root / "README.md").read_text(encoding="utf-8")
+        for before, after in [(index_size(old), index_size(new)),
+                              (old_size, same_size), (old_size, full_size)]:
+            self.assertIn(f"{abs(after-before)/before:.1%}", readme)
+            for n in (before, after):
+                self.assertIn(f"{n:,}", readme)
+        for filename, generated in artifacts():
+            with self.subTest(path=filename):
+                self.assertEqual((root / filename).read_text(encoding="utf-8"), generated)
+                if filename.endswith(".svg"):
+                    ET.fromstring(generated)
+                    self.assertIn(filename, readme)
+
+    def test_lens_chart_matches_worked_example(self):
+        import math
+        from tools.proof import lens_chart
+
+        doc = (SKILLS.parent / "docs/examples.md").read_text(encoding="utf-8")
+        for focal in (24, 35, 50, 85):
+            angle = 2 * math.atan(36 / (2 * focal))
+            width = 4 * math.tan(angle / 2)
+            for value in (f"{focal} mm", f"{width:.2f} m", f"{math.degrees(angle):.1f}°"):
+                self.assertIn(value, lens_chart())
+                self.assertIn(value, doc)

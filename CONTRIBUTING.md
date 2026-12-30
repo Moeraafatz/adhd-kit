@@ -23,4 +23,4 @@ python3 scripts/adhd.py eval live --mock --task-limit 3 --k 2
 
 Keep each folder under `skills/` usable by itself with only the current conversation. Use relative links for bundled Markdown. Put optional research and long examples in the same skill's references folder. Preserve a useful fallback when the host cannot load references.
 
-After changing a skill, run `python3 tools/package_skills.py` to refresh the individual ZIPs and the six-folder collection. This is a maintainer step. Only Markdown and the license are shipped. The distribution tests compare every archived entry to its source. Update the startup figure in the README if the measured metadata changes.
+After changing a skill, run `python3 tools/package_skills.py` to refresh the individual ZIPs and the six-folder collection. This is a maintainer step. Only Markdown and the license are shipped. The distribution tests compare every archived entry to its source. Run `python3 tools/measure_skills.py` and `python3 tools/proof.py` after packaging. Review the counts and refresh the README and [measurements](eval/instruction-budget.md) before committing. Keep the historical baselines unchanged.

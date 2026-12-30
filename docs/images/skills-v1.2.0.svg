@@ -1,53 +1,53 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 464" width="960" height="464" role="img">
 <title>Estimated tokens per instruction body compared with GitHub v1.2.0</title>
 <desc>Core 473 to 311 | Brainstorm 211 to 298 | Research 210 to 298 | Code 254 to 310 | Visual 397 to 295</desc>
-<rect width="100%" height="100%" fill="#fbf5e8" rx="16"/>
+<rect width="960" height="464" fill="#101722" rx="16"/>
 <g font-family="Arial, Helvetica, sans-serif" font-size="20">
-<text x="30" y="43" font-size="29" font-weight="700" fill="#103b37" text-anchor="start">Main instructions</text>
-<text x="930" y="42" font-size="20" font-weight="500" fill="#103b37" text-anchor="end">Estimated tokens per skill</text>
-<text x="30" y="85" font-size="20" font-weight="700" fill="#103b37" text-anchor="start">Skill</text>
-<text x="617" y="85" font-size="20" font-weight="700" fill="#af4915" text-anchor="end">GitHub v1.2.0</text>
-<text x="770" y="85" font-size="20" font-weight="700" fill="#12645a" text-anchor="end">Current</text>
-<text x="930" y="85" font-size="20" font-weight="700" fill="#103b37" text-anchor="end">Change</text>
-<path d="M30 99H930" stroke="#cfc9ba"/>
-<text x="30" y="137" font-size="20" font-weight="700" fill="#103b37" text-anchor="start">Core</text>
-<rect x="175" y="117" width="274.00" height="11" rx="3" fill="#af4915"/>
-<rect x="175" y="132" width="180.16" height="11" rx="3" fill="#12645a"/>
-<text x="617" y="137" font-size="20" font-weight="500" fill="#af4915" text-anchor="end">473</text>
-<text x="770" y="137" font-size="20" font-weight="500" fill="#12645a" text-anchor="end">311</text>
-<text x="930" y="137" font-size="20" font-weight="700" fill="#103b37" text-anchor="end">-34.2%</text>
-<path d="M30 159H930" stroke="#cfc9ba"/>
-<text x="30" y="197" font-size="20" font-weight="700" fill="#103b37" text-anchor="start">Brainstorm</text>
-<rect x="175" y="177" width="122.23" height="11" rx="3" fill="#af4915"/>
-<rect x="175" y="192" width="172.63" height="11" rx="3" fill="#12645a"/>
-<text x="617" y="197" font-size="20" font-weight="500" fill="#af4915" text-anchor="end">211</text>
-<text x="770" y="197" font-size="20" font-weight="500" fill="#12645a" text-anchor="end">298</text>
-<text x="930" y="197" font-size="20" font-weight="700" fill="#103b37" text-anchor="end">+41.2%</text>
-<path d="M30 219H930" stroke="#cfc9ba"/>
-<text x="30" y="257" font-size="20" font-weight="700" fill="#103b37" text-anchor="start">Research</text>
-<rect x="175" y="237" width="121.65" height="11" rx="3" fill="#af4915"/>
-<rect x="175" y="252" width="172.63" height="11" rx="3" fill="#12645a"/>
-<text x="617" y="257" font-size="20" font-weight="500" fill="#af4915" text-anchor="end">210</text>
-<text x="770" y="257" font-size="20" font-weight="500" fill="#12645a" text-anchor="end">298</text>
-<text x="930" y="257" font-size="20" font-weight="700" fill="#103b37" text-anchor="end">+41.9%</text>
-<path d="M30 279H930" stroke="#cfc9ba"/>
-<text x="30" y="317" font-size="20" font-weight="700" fill="#103b37" text-anchor="start">Code</text>
-<rect x="175" y="297" width="147.14" height="11" rx="3" fill="#af4915"/>
-<rect x="175" y="312" width="179.58" height="11" rx="3" fill="#12645a"/>
-<text x="617" y="317" font-size="20" font-weight="500" fill="#af4915" text-anchor="end">254</text>
-<text x="770" y="317" font-size="20" font-weight="500" fill="#12645a" text-anchor="end">310</text>
-<text x="930" y="317" font-size="20" font-weight="700" fill="#103b37" text-anchor="end">+22.0%</text>
-<path d="M30 339H930" stroke="#cfc9ba"/>
-<text x="30" y="377" font-size="20" font-weight="700" fill="#103b37" text-anchor="start">Visual</text>
-<rect x="175" y="357" width="229.97" height="11" rx="3" fill="#af4915"/>
-<rect x="175" y="372" width="170.89" height="11" rx="3" fill="#12645a"/>
-<text x="617" y="377" font-size="20" font-weight="500" fill="#af4915" text-anchor="end">397</text>
-<text x="770" y="377" font-size="20" font-weight="500" fill="#12645a" text-anchor="end">295</text>
-<text x="930" y="377" font-size="20" font-weight="700" fill="#103b37" text-anchor="end">-25.7%</text>
-<path d="M30 399H930" stroke="#cfc9ba"/>
-<text x="30" y="437" font-size="20" font-weight="700" fill="#103b37" text-anchor="start">Total</text>
-<text x="617" y="437" font-size="20" font-weight="500" fill="#af4915" text-anchor="end">1,545</text>
-<text x="770" y="437" font-size="20" font-weight="500" fill="#12645a" text-anchor="end">1,512</text>
-<text x="930" y="437" font-size="20" font-weight="700" fill="#103b37" text-anchor="end">-2.1%</text>
+<text x="30" y="43" font-size="29" font-weight="700" fill="#eef3fb" text-anchor="start">Main instructions</text>
+<text x="930" y="42" font-size="20" font-weight="500" fill="#eef3fb" text-anchor="end">Estimated tokens per skill</text>
+<text x="30" y="85" font-size="20" font-weight="700" fill="#eef3fb" text-anchor="start">Skill</text>
+<text x="617" y="85" font-size="20" font-weight="700" fill="#b1c0d3" text-anchor="end">GitHub v1.2.0</text>
+<text x="770" y="85" font-size="20" font-weight="700" fill="#56e4c5" text-anchor="end">Current</text>
+<text x="930" y="85" font-size="20" font-weight="700" fill="#eef3fb" text-anchor="end">Change</text>
+<path d="M30 99H930" stroke="#314154"/>
+<text x="30" y="137" font-size="20" font-weight="700" fill="#eef3fb" text-anchor="start">Core</text>
+<rect x="175" y="117" width="274.00" height="11" rx="3" fill="#b1c0d3"/>
+<rect x="175" y="132" width="180.16" height="11" rx="3" fill="#56e4c5"/>
+<text x="617" y="137" font-size="20" font-weight="500" fill="#b1c0d3" text-anchor="end">473</text>
+<text x="770" y="137" font-size="20" font-weight="500" fill="#56e4c5" text-anchor="end">311</text>
+<text x="930" y="137" font-size="20" font-weight="700" fill="#eef3fb" text-anchor="end">-34.2%</text>
+<path d="M30 159H930" stroke="#314154"/>
+<text x="30" y="197" font-size="20" font-weight="700" fill="#eef3fb" text-anchor="start">Brainstorm</text>
+<rect x="175" y="177" width="122.23" height="11" rx="3" fill="#b1c0d3"/>
+<rect x="175" y="192" width="172.63" height="11" rx="3" fill="#56e4c5"/>
+<text x="617" y="197" font-size="20" font-weight="500" fill="#b1c0d3" text-anchor="end">211</text>
+<text x="770" y="197" font-size="20" font-weight="500" fill="#56e4c5" text-anchor="end">298</text>
+<text x="930" y="197" font-size="20" font-weight="700" fill="#eef3fb" text-anchor="end">+41.2%</text>
+<path d="M30 219H930" stroke="#314154"/>
+<text x="30" y="257" font-size="20" font-weight="700" fill="#eef3fb" text-anchor="start">Research</text>
+<rect x="175" y="237" width="121.65" height="11" rx="3" fill="#b1c0d3"/>
+<rect x="175" y="252" width="172.63" height="11" rx="3" fill="#56e4c5"/>
+<text x="617" y="257" font-size="20" font-weight="500" fill="#b1c0d3" text-anchor="end">210</text>
+<text x="770" y="257" font-size="20" font-weight="500" fill="#56e4c5" text-anchor="end">298</text>
+<text x="930" y="257" font-size="20" font-weight="700" fill="#eef3fb" text-anchor="end">+41.9%</text>
+<path d="M30 279H930" stroke="#314154"/>
+<text x="30" y="317" font-size="20" font-weight="700" fill="#eef3fb" text-anchor="start">Code</text>
+<rect x="175" y="297" width="147.14" height="11" rx="3" fill="#b1c0d3"/>
+<rect x="175" y="312" width="179.58" height="11" rx="3" fill="#56e4c5"/>
+<text x="617" y="317" font-size="20" font-weight="500" fill="#b1c0d3" text-anchor="end">254</text>
+<text x="770" y="317" font-size="20" font-weight="500" fill="#56e4c5" text-anchor="end">310</text>
+<text x="930" y="317" font-size="20" font-weight="700" fill="#eef3fb" text-anchor="end">+22.0%</text>
+<path d="M30 339H930" stroke="#314154"/>
+<text x="30" y="377" font-size="20" font-weight="700" fill="#eef3fb" text-anchor="start">Visual</text>
+<rect x="175" y="357" width="229.97" height="11" rx="3" fill="#b1c0d3"/>
+<rect x="175" y="372" width="170.89" height="11" rx="3" fill="#56e4c5"/>
+<text x="617" y="377" font-size="20" font-weight="500" fill="#b1c0d3" text-anchor="end">397</text>
+<text x="770" y="377" font-size="20" font-weight="500" fill="#56e4c5" text-anchor="end">295</text>
+<text x="930" y="377" font-size="20" font-weight="700" fill="#eef3fb" text-anchor="end">-25.7%</text>
+<path d="M30 399H930" stroke="#314154"/>
+<text x="30" y="437" font-size="20" font-weight="700" fill="#eef3fb" text-anchor="start">Total</text>
+<text x="617" y="437" font-size="20" font-weight="500" fill="#b1c0d3" text-anchor="end">1,545</text>
+<text x="770" y="437" font-size="20" font-weight="500" fill="#56e4c5" text-anchor="end">1,512</text>
+<text x="930" y="437" font-size="20" font-weight="700" fill="#eef3fb" text-anchor="end">-2.1%</text>
 </g>
 </svg>

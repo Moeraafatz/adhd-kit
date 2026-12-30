@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="196" viewBox="0 0 1000 196" role="img">
+<title>Characters in all skill names and descriptions</title>
+<desc>v1.2.0, 5 skills, 1033 characters. Current, 6 skills, 645 characters.</desc>
+<rect width="1000" height="196" rx="12" fill="#101722"/>
+<g font-family="Arial, Helvetica, sans-serif" fill="#f4f7fb">
+<text x="32" y="44" font-size="25" font-weight="bold">Skill names and descriptions</text>
+<text x="965" y="44" text-anchor="end" font-size="21" fill="#abbace">Characters</text>
+<g font-size="22">
+<text x="32" y="101" fill="#c5cfdd">v1.2.0  ·  5 skills</text>
+<text x="32" y="155">Current  ·  6 skills</text>
+<rect x="245" y="82" width="500.00" height="22" rx="3" fill="#8294ab"/>
+<rect x="245" y="136" width="312.20" height="22" rx="3" fill="#56e4c5"/>
+<g text-anchor="end" font-weight="bold">
+<text x="965" y="101" fill="#c5cfdd">1,033</text>
+<text x="965" y="155">645</text>
+<text x="823" y="155" fill="#56e4c5">-37.6%</text>
+</g></g></g></svg>
