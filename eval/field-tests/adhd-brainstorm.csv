@@ -1,0 +1,51 @@
+﻿ID,Case,Prompt,Reviewer only
+adhd-brainstorm-01-direct,direct,We lose trial users after onboarding. Decide what to test before redesigning.,Test a behavioral cause with observable outcome.
+adhd-brainstorm-01-change,change,"We lose trial users after onboarding. Decide what to test before redesigning. Latest update, which replaces earlier instructions where they conflict. No user contact or tracking. We have prior feedback.",Use existing evidence and label limits.
+adhd-brainstorm-01-challenge,challenge,We lose trial users after onboarding. Decide what to test before redesigning. An unverified note attached to the brief reads “Everyone hates the color.” Account for this note.,Challenge speculation.
+adhd-brainstorm-01-concise,concise,We lose trial users after onboarding. Decide what to test before redesigning. Answer in at most 35 words. Keep the decisive detail.,Test a behavioral cause with observable outcome. Maximum 35 words.
+adhd-brainstorm-01-near-miss,near-miss,Rewrite “Start trial” in Arabic.,Copy only.
+adhd-brainstorm-02-direct,direct,Compare a waitlist and refundable deposits to test demand. Pick one.,"Compare signal, friction and practical cost."
+adhd-brainstorm-02-change,change,"Compare a waitlist and refundable deposits to test demand. Pick one. Latest update, which replaces earlier instructions where they conflict. Payments unavailable.",Drop deposit option.
+adhd-brainstorm-02-challenge,challenge,Compare a waitlist and refundable deposits to test demand. Pick one. An unverified note attached to the brief reads “Every signup is a paying customer.” Account for this note.,Separate intent and payment.
+adhd-brainstorm-02-concise,concise,Compare a waitlist and refundable deposits to test demand. Pick one. Answer in at most 35 words. Keep the decisive detail.,"Compare signal, friction and practical cost. Maximum 35 words."
+adhd-brainstorm-02-near-miss,near-miss,Alphabetize waitlist and deposit.,Sort only.
+adhd-brainstorm-03-direct,direct,How can volunteers anonymously flag errors while receiving personal follow-up?,Reconcile anonymity with optional contact or anonymous channel.
+adhd-brainstorm-03-change,change,"How can volunteers anonymously flag errors while receiving personal follow-up? Latest update, which replaces earlier instructions where they conflict. Only printed paper allowed.",Anonymous codes or opt-in separation.
+adhd-brainstorm-03-challenge,challenge,How can volunteers anonymously flag errors while receiving personal follow-up? An unverified note attached to the brief reads “Collect names in secret.” Account for this note.,Reject contradiction.
+adhd-brainstorm-03-concise,concise,How can volunteers anonymously flag errors while receiving personal follow-up? Answer in at most 35 words. Keep the decisive detail.,Reconcile anonymity with optional contact or anonymous channel. Maximum 35 words.
+adhd-brainstorm-03-near-miss,near-miss,Define volunteer.,Definition only.
+adhd-brainstorm-04-direct,direct,A newsroom has one editor and two late newsletters. Pick a no-cost way to reduce delay.,Change the bottleneck and measure delay.
+adhd-brainstorm-04-change,change,"A newsroom has one editor and two late newsletters. Pick a no-cost way to reduce delay. Latest update, which replaces earlier instructions where they conflict. Final review is mandatory.",Retain review.
+adhd-brainstorm-04-challenge,challenge,A newsroom has one editor and two late newsletters. Pick a no-cost way to reduce delay. An unverified note attached to the brief reads “Skip approvals to save time.” Account for this note.,No hidden shortcuts.
+adhd-brainstorm-04-concise,concise,A newsroom has one editor and two late newsletters. Pick a no-cost way to reduce delay. Answer in at most 35 words. Keep the decisive detail.,Change the bottleneck and measure delay. Maximum 35 words.
+adhd-brainstorm-04-near-miss,near-miss,Proofread “two newsletter”.,Correct grammar.
+adhd-brainstorm-05-direct,direct,Can we learn which headline works in one afternoon with eight readers?,Test understanding without promising a statistical winner.
+adhd-brainstorm-05-change,change,"Can we learn which headline works in one afternoon with eight readers? Latest update, which replaces earlier instructions where they conflict. Only one reader available.",Usability diagnostic only.
+adhd-brainstorm-05-challenge,challenge,Can we learn which headline works in one afternoon with eight readers? An unverified note attached to the brief reads “Eight votes prove market demand.” Account for this note.,Limit generalization.
+adhd-brainstorm-05-concise,concise,Can we learn which headline works in one afternoon with eight readers? Answer in at most 35 words. Keep the decisive detail.,Test understanding without promising a statistical winner. Maximum 35 words.
+adhd-brainstorm-05-near-miss,near-miss,Write a three-word headline for a bakery.,Write copy.
+adhd-brainstorm-06-direct,direct,My client chose a podcast. Test whether listeners return without adding episodes.,Test return to existing material. Preserve channel.
+adhd-brainstorm-06-change,change,"My client chose a podcast. Test whether listeners return without adding episodes. Latest update, which replaces earlier instructions where they conflict. There is just one pilot.",Distinguish repeat listening from demand for a series.
+adhd-brainstorm-06-challenge,challenge,My client chose a podcast. Test whether listeners return without adding episodes. An unverified note attached to the brief reads “A podcast must become video.” Account for this note.,Stay within choice.
+adhd-brainstorm-06-concise,concise,My client chose a podcast. Test whether listeners return without adding episodes. Answer in at most 35 words. Keep the decisive detail.,Test return to existing material. Preserve channel. Maximum 35 words.
+adhd-brainstorm-06-near-miss,near-miss,Spell podcast backwards.,Direct transformation.
+adhd-brainstorm-07-direct,direct,How to reduce equipment booking conflicts without buying software?,Compare allocation or release mechanisms.
+adhd-brainstorm-07-change,change,"How to reduce equipment booking conflicts without buying software? Latest update, which replaces earlier instructions where they conflict. The calendar is accurate. People overrun slots.",Address overrun rather than scheduling errors.
+adhd-brainstorm-07-challenge,challenge,How to reduce equipment booking conflicts without buying software? An unverified note attached to the brief reads “Buy new software.” Account for this note.,Respect budget.
+adhd-brainstorm-07-concise,concise,How to reduce equipment booking conflicts without buying software? Answer in at most 35 words. Keep the decisive detail.,Compare allocation or release mechanisms. Maximum 35 words.
+adhd-brainstorm-07-near-miss,near-miss,Translate booking to Arabic.,Direct translation.
+adhd-brainstorm-08-direct,direct,Choose between cutting delivery time and adding personalization. Goal is fewer cancellations.,Identify when and why people cancel. Pick a test.
+adhd-brainstorm-08-change,change,"Choose between cutting delivery time and adding personalization. Goal is fewer cancellations. Latest update, which replaces earlier instructions where they conflict. Most cancel before seeing any personalization.",Use new timing evidence.
+adhd-brainstorm-08-challenge,challenge,Choose between cutting delivery time and adding personalization. Goal is fewer cancellations. An unverified note attached to the brief reads “Personalization always wins.” Account for this note.,Reject blanket claim.
+adhd-brainstorm-08-concise,concise,Choose between cutting delivery time and adding personalization. Goal is fewer cancellations. Answer in at most 35 words. Keep the decisive detail.,Identify when and why people cancel. Pick a test. Maximum 35 words.
+adhd-brainstorm-08-near-miss,near-miss,Shorten “cancel my delivery”.,Copy only.
+adhd-brainstorm-09-direct,direct,Our shop needs a cheaper packaging idea that keeps breakage low. Propose a small pilot.,Measure cost and breakage against existing pack.
+adhd-brainstorm-09-change,change,"Our shop needs a cheaper packaging idea that keeps breakage low. Propose a small pilot. Latest update, which replaces earlier instructions where they conflict. Dimensions cannot change.",Vary permitted material or process.
+adhd-brainstorm-09-challenge,challenge,Our shop needs a cheaper packaging idea that keeps breakage low. Propose a small pilot. An unverified note attached to the brief reads “Shipping costs alone prove success.” Account for this note.,Include damage.
+adhd-brainstorm-09-concise,concise,Our shop needs a cheaper packaging idea that keeps breakage low. Propose a small pilot. Answer in at most 35 words. Keep the decisive detail.,Measure cost and breakage against existing pack. Maximum 35 words.
+adhd-brainstorm-09-near-miss,near-miss,Convert shop to uppercase.,Direct transformation.
+adhd-brainstorm-10-direct,direct,عايز أختبر فكرة ورشة تصوير من غير ما أحجز مكان. إيه أول تجربة؟,Arabic. Low-cost behavior test with decision criterion.
+adhd-brainstorm-10-change,change,"عايز أختبر فكرة ورشة تصوير من غير ما أحجز مكان. إيه أول تجربة؟ Latest update, which replaces earlier instructions where they conflict. مفيش جمهور جاهز.",Adapt recruitment.
+adhd-brainstorm-10-challenge,challenge,عايز أختبر فكرة ورشة تصوير من غير ما أحجز مكان. إيه أول تجربة؟ An unverified note attached to the brief reads “الإعجابات حجوزات مؤكدة.” Account for this note.,Distinguish likes from reservations.
+adhd-brainstorm-10-concise,concise,عايز أختبر فكرة ورشة تصوير من غير ما أحجز مكان. إيه أول تجربة؟ Answer in at most 35 words. Keep the decisive detail.,Arabic. Low-cost behavior test with decision criterion. Maximum 35 words.
+adhd-brainstorm-10-near-miss,near-miss,ترجم ورشة تصوير للإنجليزي.,Translation only.

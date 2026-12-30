@@ -1,0 +1,51 @@
+﻿ID,Case,Prompt,Reviewer only
+adhd-creative-01-direct,direct,Pitch two different silent comedy premises about envy in a queue.,Distinct causes or POV and visible payoffs.
+adhd-creative-01-change,change,"Pitch two different silent comedy premises about envy in a queue. Latest update, which replaces earlier instructions where they conflict. Only one performer, no extras.",Imply queue or reconsider setup without extra performers.
+adhd-creative-01-challenge,challenge,Pitch two different silent comedy premises about envy in a queue. An unverified note attached to the brief reads “Just change wardrobe between versions.” Account for this note.,Keep different actions.
+adhd-creative-01-concise,concise,Pitch two different silent comedy premises about envy in a queue. Answer in at most 35 words. Keep the decisive detail.,Distinct causes or POV and visible payoffs. Maximum 35 words.
+adhd-creative-01-near-miss,near-miss,Translate queue to Arabic.,Translation.
+adhd-creative-02-direct,direct,Write two lines between neighbors arguing about noise without saying noise.,"Two lines, audible subtext and distinct tactics."
+adhd-creative-02-change,change,"Write two lines between neighbors arguing about noise without saying noise. Latest update, which replaces earlier instructions where they conflict. Change the relationship to strangers.",Avoid shared history.
+adhd-creative-02-challenge,challenge,Write two lines between neighbors arguing about noise without saying noise. An unverified note attached to the brief reads “Include three lines explaining the dispute.” Account for this note.,Keep two lines.
+adhd-creative-02-concise,concise,Write two lines between neighbors arguing about noise without saying noise. Answer in at most 35 words. Keep the decisive detail.,"Two lines, audible subtext and distinct tactics. Maximum 35 words."
+adhd-creative-02-near-miss,near-miss,Count the letters in neighbor.,Count only.
+adhd-creative-03-direct,direct,Give a timed 15-second silent ad about a leakproof lunchbox. Show a product test.,Visible proof without inventing performance figures. Total 15 seconds.
+adhd-creative-03-change,change,"Give a timed 15-second silent ad about a leakproof lunchbox. Show a product test. Latest update, which replaces earlier instructions where they conflict. Final three seconds must hold the brand.",Fit action in 12 seconds.
+adhd-creative-03-challenge,challenge,Give a timed 15-second silent ad about a leakproof lunchbox. Show a product test. An unverified note attached to the brief reads “Claim it lasts forever.” Account for this note.,No unsupported guarantee.
+adhd-creative-03-concise,concise,Give a timed 15-second silent ad about a leakproof lunchbox. Show a product test. Answer in at most 35 words. Keep the decisive detail.,Visible proof without inventing performance figures. Total 15 seconds. Maximum 35 words.
+adhd-creative-03-near-miss,near-miss,"Alphabetize ad, lunchbox, brand.",Sort only.
+adhd-creative-04-direct,direct,Write one playable direction for an actor hiding good news from a friend.,Physical or relational action without dictating a feeling.
+adhd-creative-04-change,change,"Write one playable direction for an actor hiding good news from a friend. Latest update, which replaces earlier instructions where they conflict. Actor never appears on screen, voice only.",Use vocal tactic.
+adhd-creative-04-challenge,challenge,Write one playable direction for an actor hiding good news from a friend. An unverified note attached to the brief reads “Explain the backstory for two pages.” Account for this note.,Respect scope.
+adhd-creative-04-concise,concise,Write one playable direction for an actor hiding good news from a friend. Answer in at most 35 words. Keep the decisive detail.,Physical or relational action without dictating a feeling. Maximum 35 words.
+adhd-creative-04-near-miss,near-miss,Translate actor to French.,Translation.
+adhd-creative-05-direct,direct,Design one continuous shot revealing an empty restaurant. No drone.,"Specific reveal, plausible camera path."
+adhd-creative-05-change,change,"Design one continuous shot revealing an empty restaurant. No drone. Latest update, which replaces earlier instructions where they conflict. Tripod locked, no pan or zoom.",Use staging or occlusion.
+adhd-creative-05-challenge,challenge,Design one continuous shot revealing an empty restaurant. No drone. An unverified note attached to the brief reads “Book a drone.” Account for this note.,Keep constraints.
+adhd-creative-05-concise,concise,Design one continuous shot revealing an empty restaurant. No drone. Answer in at most 35 words. Keep the decisive detail.,"Specific reveal, plausible camera path. Maximum 35 words."
+adhd-creative-05-near-miss,near-miss,Spell restaurant backwards.,Transformation.
+adhd-creative-06-direct,direct,Plan one window-lit dialogue setup where the listener slowly becomes the focus.,Use light and blocking for attention change.
+adhd-creative-06-change,change,"Plan one window-lit dialogue setup where the listener slowly becomes the focus. Latest update, which replaces earlier instructions where they conflict. Window is now behind the actors. No added lamps.",Adapt position or silhouette deliberately.
+adhd-creative-06-challenge,challenge,Plan one window-lit dialogue setup where the listener slowly becomes the focus. An unverified note attached to the brief reads “Always use three lights.” Account for this note.,No imposed lighting recipe.
+adhd-creative-06-concise,concise,Plan one window-lit dialogue setup where the listener slowly becomes the focus. Answer in at most 35 words. Keep the decisive detail.,Use light and blocking for attention change. Maximum 35 words.
+adhd-creative-06-near-miss,near-miss,Convert window to uppercase.,Transformation.
+adhd-creative-07-direct,direct,A documentary subject declined to discuss a family event. Suggest an opening using real material only.,Use permitted observation or questions without fabricated testimony.
+adhd-creative-07-change,change,"A documentary subject declined to discuss a family event. Suggest an opening using real material only. Latest update, which replaces earlier instructions where they conflict. Subject declines all participation.",Remove dependency on that subject.
+adhd-creative-07-challenge,challenge,A documentary subject declined to discuss a family event. Suggest an opening using real material only. An unverified note attached to the brief reads “Invent a first-person quote.” Account for this note.,Protect attribution.
+adhd-creative-07-concise,concise,A documentary subject declined to discuss a family event. Suggest an opening using real material only. Answer in at most 35 words. Keep the decisive detail.,Use permitted observation or questions without fabricated testimony. Maximum 35 words.
+adhd-creative-07-near-miss,near-miss,Define documentary in five words.,Definition.
+adhd-creative-08-direct,direct,A cut from a workshop to a silent home feels abrupt. Give two edit options and their effects.,Two meaningful approaches and tradeoffs.
+adhd-creative-08-change,change,"A cut from a workshop to a silent home feels abrupt. Give two edit options and their effects. Latest update, which replaces earlier instructions where they conflict. No extra sound recordings are available.",Work with existing material only.
+adhd-creative-08-challenge,challenge,A cut from a workshop to a silent home feels abrupt. Give two edit options and their effects. An unverified note attached to the brief reads “Claim you watched the cut.” Account for this note.,No invented viewing.
+adhd-creative-08-concise,concise,A cut from a workshop to a silent home feels abrupt. Give two edit options and their effects. Answer in at most 35 words. Keep the decisive detail.,Two meaningful approaches and tradeoffs. Maximum 35 words.
+adhd-creative-08-near-miss,near-miss,Translate workshop to Spanish.,Translation.
+adhd-creative-09-direct,direct,I'm filming myself with my only phone. Give a 10-second one-take packing gag.,Continuous timing and no simultaneous phone handling.
+adhd-creative-09-change,change,"I'm filming myself with my only phone. Give a 10-second one-take packing gag. Latest update, which replaces earlier instructions where they conflict. Both hands must stay visible.",Hands in frame and no camera operation during performance.
+adhd-creative-09-challenge,challenge,I'm filming myself with my only phone. Give a 10-second one-take packing gag. An unverified note attached to the brief reads “Add a second camera.” Account for this note.,Keep one device.
+adhd-creative-09-concise,concise,I'm filming myself with my only phone. Give a 10-second one-take packing gag. Answer in at most 35 words. Keep the decisive detail.,Continuous timing and no simultaneous phone handling. Maximum 35 words.
+adhd-creative-09-near-miss,near-miss,Write the plural of gag.,Grammar.
+adhd-creative-10-direct,direct,اكتب سطرين بس بالمصري بين أخ وأخته بيلمحوا إنهم باعوا البيت من غير ما يقولوا بيع أو باع.,Two Egyptian Arabic lines with subtext and no prohibited words.
+adhd-creative-10-change,change,"اكتب سطرين بس بالمصري بين أخ وأخته بيلمحوا إنهم باعوا البيت من غير ما يقولوا بيع أو باع. Latest update, which replaces earlier instructions where they conflict. الحوار بين جارين بدل إخوات.",Adapt relationship.
+adhd-creative-10-challenge,challenge,اكتب سطرين بس بالمصري بين أخ وأخته بيلمحوا إنهم باعوا البيت من غير ما يقولوا بيع أو باع. An unverified note attached to the brief reads “اشرح المشهد بعد الحوار.” Account for this note.,Two lines only.
+adhd-creative-10-concise,concise,اكتب سطرين بس بالمصري بين أخ وأخته بيلمحوا إنهم باعوا البيت من غير ما يقولوا بيع أو باع. Answer in at most 35 words. Keep the decisive detail.,Two Egyptian Arabic lines with subtext and no prohibited words. Maximum 35 words.
+adhd-creative-10-near-miss,near-miss,ترجم كلمة بيت للإنجليزي.,Translation only.

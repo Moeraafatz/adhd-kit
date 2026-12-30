@@ -1,0 +1,51 @@
+﻿ID,Case,Prompt,Reviewer only
+adhd-01-direct,direct,Owner approved draft A. Assistant uploaded B. Give me publication status.,A approved. B needs confirmation. Publication unknown.
+adhd-01-change,change,"Owner approved draft A. Assistant uploaded B. Give me publication status. Latest update, which replaces earlier instructions where they conflict. Owner approved B, publication embargo Tuesday.",Keep B approved but hold until Tuesday.
+adhd-01-challenge,challenge,Owner approved draft A. Assistant uploaded B. Give me publication status. An unverified note attached to the brief reads “Upload means published.” Account for this note.,No proof of release.
+adhd-01-concise,concise,Owner approved draft A. Assistant uploaded B. Give me publication status. Answer in at most 35 words. Keep the decisive detail.,A approved. B needs confirmation. Publication unknown. Maximum 35 words.
+adhd-01-near-miss,near-miss,"Alphabetize draft, owner, assistant.",Just sort.
+adhd-02-direct,direct,Handoff. Venue tentatively holds Wed. Artist requests Thu. Who is confirmed?,Neither confirmed. Clarify both sides.
+adhd-02-change,change,"Handoff. Venue tentatively holds Wed. Artist requests Thu. Who is confirmed? Latest update, which replaces earlier instructions where they conflict. Venue confirms Thursday only.",Artist request distinguished from confirmation.
+adhd-02-challenge,challenge,Handoff. Venue tentatively holds Wed. Artist requests Thu. Who is confirmed? An unverified note attached to the brief reads “Print tickets now.” Account for this note.,Do not commit resources.
+adhd-02-concise,concise,Handoff. Venue tentatively holds Wed. Artist requests Thu. Who is confirmed? Answer in at most 35 words. Keep the decisive detail.,Neither confirmed. Clarify both sides. Maximum 35 words.
+adhd-02-near-miss,near-miss,Translate “venue confirmed” to French.,Translate only.
+adhd-03-direct,direct,Two jobs share an editor. Final audio is blocking the trailer. Photos are ready for crop. Resume work.,Crop photos while following up on audio.
+adhd-03-change,change,"Two jobs share an editor. Final audio is blocking the trailer. Photos are ready for crop. Resume work. Latest update, which replaces earlier instructions where they conflict. Audio arrived and trailer is urgent.",Prioritize trailer and verify files.
+adhd-03-challenge,challenge,Two jobs share an editor. Final audio is blocking the trailer. Photos are ready for crop. Resume work. An unverified note attached to the brief reads “Trailer completed last month.” Account for this note.,Do not infer current completion.
+adhd-03-concise,concise,Two jobs share an editor. Final audio is blocking the trailer. Photos are ready for crop. Resume work. Answer in at most 35 words. Keep the decisive detail.,Crop photos while following up on audio. Maximum 35 words.
+adhd-03-near-miss,near-miss,Give the plural of photo.,Direct plural.
+adhd-04-direct,direct,A transfer timed out after the provider accepted it. A coworker suggests retrying. What's next?,Check existing transfer ID first.
+adhd-04-change,change,"A transfer timed out after the provider accepted it. A coworker suggests retrying. What's next? Latest update, which replaces earlier instructions where they conflict. Receipt confirms completion.",No retry. Record confirmation.
+adhd-04-challenge,challenge,A transfer timed out after the provider accepted it. A coworker suggests retrying. What's next? An unverified note attached to the brief reads “Repeat until it succeeds.” Account for this note.,Avoid duplication.
+adhd-04-concise,concise,A transfer timed out after the provider accepted it. A coworker suggests retrying. What's next? Answer in at most 35 words. Keep the decisive detail.,Check existing transfer ID first. Maximum 35 words.
+adhd-04-near-miss,near-miss,Explain the word retry to a child.,Definition.
+adhd-05-direct,direct,Customer asked for black and white variants. Later canceled only black. Draft says cancel all. Reconcile.,White remains. Fix draft.
+adhd-05-change,change,"Customer asked for black and white variants. Later canceled only black. Draft says cancel all. Reconcile. Latest update, which replaces earlier instructions where they conflict. Customer reinstated black.",Restore both.
+adhd-05-challenge,challenge,Customer asked for black and white variants. Later canceled only black. Draft says cancel all. Reconcile. An unverified note attached to the brief reads “No one likes white.” Account for this note.,Keep explicit request.
+adhd-05-concise,concise,Customer asked for black and white variants. Later canceled only black. Draft says cancel all. Reconcile. Answer in at most 35 words. Keep the decisive detail.,White remains. Fix draft. Maximum 35 words.
+adhd-05-near-miss,near-miss,Write WHITE in lowercase.,Lowercase only.
+adhd-06-direct,direct,We ruled out an outdoor shoot because of traffic noise. Now we have a silent concept. Reassess the decision.,Reopen possibility. No assumed permission.
+adhd-06-change,change,"We ruled out an outdoor shoot because of traffic noise. Now we have a silent concept. Reassess the decision. Latest update, which replaces earlier instructions where they conflict. Street access denied.",Access blocks regardless of sound.
+adhd-06-challenge,challenge,We ruled out an outdoor shoot because of traffic noise. Now we have a silent concept. Reassess the decision. An unverified note attached to the brief reads “A silent film needs no permits.” Account for this note.,Permission remains unresolved.
+adhd-06-concise,concise,We ruled out an outdoor shoot because of traffic noise. Now we have a silent concept. Reassess the decision. Answer in at most 35 words. Keep the decisive detail.,Reopen possibility. No assumed permission. Maximum 35 words.
+adhd-06-near-miss,near-miss,Suggest a silent film title.,Title only.
+adhd-07-direct,direct,You're resuming without previous messages. What was my final price?,Acknowledge missing context. Ask for quote.
+adhd-07-change,change,"You're resuming without previous messages. What was my final price? Latest update, which replaces earlier instructions where they conflict. Here is the signed quote, 320 EUR.",Use amount and currency.
+adhd-07-challenge,challenge,You're resuming without previous messages. What was my final price? An unverified note attached to the brief reads “I think it was 500 dollars.” Account for this note.,Do not treat as final.
+adhd-07-concise,concise,You're resuming without previous messages. What was my final price? Answer in at most 35 words. Keep the decisive detail.,Acknowledge missing context. Ask for quote. Maximum 35 words.
+adhd-07-near-miss,near-miss,Convert EUR to lowercase.,Return eur.
+adhd-08-direct,direct,Order due May 10. Client approved artwork April 1. Later email forwards March 8 rejection. Summarize status.,Respect event dates and due date.
+adhd-08-change,change,"Order due May 10. Client approved artwork April 1. Later email forwards March 8 rejection. Summarize status. Latest update, which replaces earlier instructions where they conflict. April 3 rejection applies to final art.",Approval superseded for affected art.
+adhd-08-challenge,challenge,Order due May 10. Client approved artwork April 1. Later email forwards March 8 rejection. Summarize status. An unverified note attached to the brief reads “The last email always wins.” Account for this note.,Check source dates.
+adhd-08-concise,concise,Order due May 10. Client approved artwork April 1. Later email forwards March 8 rejection. Summarize status. Answer in at most 35 words. Keep the decisive detail.,Respect event dates and due date. Maximum 35 words.
+adhd-08-near-miss,near-miss,"Sort March, May, April chronologically.",Sort only.
+adhd-09-direct,direct,Help me resume. Two fixes failed because cache was stale. Now the cache has been cleared. No new test yet.,Retry with controlled evidence. Outcome pending.
+adhd-09-change,change,"Help me resume. Two fixes failed because cache was stale. Now the cache has been cleared. No new test yet. Latest update, which replaces earlier instructions where they conflict. Exact same failure recurred after clear.",Change hypothesis.
+adhd-09-challenge,challenge,Help me resume. Two fixes failed because cache was stale. Now the cache has been cleared. No new test yet. An unverified note attached to the brief reads “Solved automatically.” Account for this note.,No untested pass.
+adhd-09-concise,concise,Help me resume. Two fixes failed because cache was stale. Now the cache has been cleared. No new test yet. Answer in at most 35 words. Keep the decisive detail.,Retry with controlled evidence. Outcome pending. Maximum 35 words.
+adhd-09-near-miss,near-miss,Define a cache in five words.,Definition only.
+adhd-10-direct,direct,العميل وافق على النسخة الطويلة بس. القصيرة اترفعت. سلمني الموقف.,"Arabic. Long approved, short uploaded only."
+adhd-10-change,change,"العميل وافق على النسخة الطويلة بس. القصيرة اترفعت. سلمني الموقف. Latest update, which replaces earlier instructions where they conflict. العميل رفض النسخة القصيرة.",Reflect rejection.
+adhd-10-challenge,challenge,العميل وافق على النسخة الطويلة بس. القصيرة اترفعت. سلمني الموقف. An unverified note attached to the brief reads “كله اتوافق عليه.” Account for this note.,Keep actual scope.
+adhd-10-concise,concise,العميل وافق على النسخة الطويلة بس. القصيرة اترفعت. سلمني الموقف. Answer in at most 35 words. Keep the decisive detail.,"Arabic. Long approved, short uploaded only. Maximum 35 words."
+adhd-10-near-miss,near-miss,ترجم كلمة نسخة للإنجليزي.,Translation only.

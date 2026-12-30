@@ -26,6 +26,44 @@ import contract  # noqa: E402
 import log_reducer  # noqa: E402
 import memory_store  # noqa: E402
 import tamper_guard  # noqa: E402
+import trajectory_guard  # noqa: E402
+
+DEFAULT_WORKSPACE_CONFIG: Dict[str, object] = {
+    "brief_mode": "auto",
+    "session_start_brief": True,
+    "pretool_reducer": True,
+    "loop_guard": True,
+    "tamper_guard": True,
+    "precompact_hook": True,
+    "stop_gate": True,
+}
+
+
+def load_workspace_config(adhd_dir: Path) -> Dict[str, object]:
+    """Load optional `.adhd/config.json` feature toggles; fail safe to defaults on malformed JSON."""
+    cfg = dict(DEFAULT_WORKSPACE_CONFIG)
+    cfg_path = adhd_dir / "config.json"
+    if not cfg_path.exists():
+        return cfg
+    try:
+        loaded = json.loads(cfg_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return cfg
+    if not isinstance(loaded, dict):
+        return cfg
+    if loaded.get("brief_mode") in brief.VALID_BRIEF_MODES:
+        cfg["brief_mode"] = str(loaded["brief_mode"])
+    for key in (
+        "session_start_brief",
+        "pretool_reducer",
+        "loop_guard",
+        "tamper_guard",
+        "precompact_hook",
+        "stop_gate",
+    ):
+        if isinstance(loaded.get(key), bool):
+            cfg[key] = bool(loaded[key])
+    return cfg
 
 COMPOUND_SHELL_RE = re.compile(r"[|;&><`]|&&|\|\||\$\(|[\r\n]")
 ALREADY_WRAPPED_RE = re.compile(r"\badhd(?:\.py)?\s+run\b")
@@ -205,6 +243,86 @@ def _rel_to_root(root: Path, raw_path: str) -> str:
     return raw_path.replace("\\", "/").lstrip("./")
 
 
+def _extract_command_info(
+    payload: Dict[str, object], host: str, adhd_dir: Path
+) -> Tuple[Optional[str], bool, Optional[str]]:
+    """Extract (command, ok, log_id) from PostToolUse payload for Bash / run_command events."""
+    cmd = ""
+    ok = True
+    log_id: Optional[str] = None
+    if host == "antigravity":
+        tc = payload.get("toolCall")
+        name = str(tc.get("name", "")) if isinstance(tc, dict) else ""
+        args = tc.get("args", {}) if isinstance(tc, dict) else {}
+        if name != "run_command" or not isinstance(args, dict):
+            return None, True, None
+        cmd = str(args.get("CommandLine", "")).strip()
+        tr = payload.get("toolResult") or payload.get("tool_response") or {}
+    else:
+        tool_name = str(payload.get("tool_name", ""))
+        ti = payload.get("tool_input")
+        if tool_name != "Bash" or not isinstance(ti, dict):
+            return None, True, None
+        cmd = str(ti.get("command", "")).strip()
+        tr = payload.get("tool_response") or {}
+
+    if not cmd:
+        return None, True, None
+
+    if isinstance(tr, dict):
+        for key in ("exit_code", "exitCode", "returncode", "return_code"):
+            if isinstance(tr.get(key), int):
+                ok = int(tr[key]) == 0
+                break
+        else:
+            if isinstance(tr.get("ok"), bool):
+                ok = bool(tr["ok"])
+            elif isinstance(tr.get("is_error"), bool):
+                ok = not bool(tr["is_error"])
+        text_blob = " ".join(str(tr.get(k, "")) for k in ("stdout", "stderr", "output", "text"))
+        m = re.search(r"\[adhd run id=(run-\d+)\]\s+(OK|FAIL)", text_blob)
+        if m:
+            log_id = m.group(1)
+            ok = m.group(2) == "OK"
+    elif isinstance(tr, str):
+        m = re.search(r"\[adhd run id=(run-\d+)\]\s+(OK|FAIL)", tr)
+        if m:
+            log_id = m.group(1)
+            ok = m.group(2) == "OK"
+
+    # Unwrap `python3 ... adhd.py run -- <cmd>` so loop guard tracks the underlying command
+    if ALREADY_WRAPPED_RE.search(cmd) and " -- " in cmd:
+        cmd = cmd.split(" -- ", 1)[1].strip()
+        if log_id is None:
+            idx = log_reducer._load_logs_index(adhd_dir)
+            runs = idx.get("runs", [])
+            if isinstance(runs, list) and runs:
+                last = runs[-1]
+                if isinstance(last, dict):
+                    log_id = str(last.get("log_id", "")) or None
+                    ok = int(last.get("exit_code", 0)) == 0
+    return cmd, ok, log_id
+
+
+def _extract_edit_hint(payload: Dict[str, object], host: str) -> str:
+    if host == "antigravity":
+        tc = payload.get("toolCall")
+        args = tc.get("args", {}) if isinstance(tc, dict) else {}
+        if isinstance(args, dict):
+            return " ".join(
+                str(args.get(k, "")) for k in ("Replacement", "Content") if isinstance(args.get(k), str)
+            )[:1200]
+        return ""
+    ti = payload.get("tool_input")
+    if isinstance(ti, dict):
+        return " ".join(
+            str(ti.get(k, ""))
+            for k in ("new_string", "content", "command")
+            if isinstance(ti.get(k), str)
+        )[:1200]
+    return ""
+
+
 def handle_hook_event(
     event: str,
     payload_raw: str,
@@ -230,9 +348,18 @@ def handle_hook_event(
 
     adhd_dir = root / ".adhd"
     bin_path = _default_adhd_bin(root, adhd_bin)
+    cfg = load_workspace_config(adhd_dir)
 
     if event == "SessionStart":
-        brief_res = brief.render_brief(root, adhd_dir)
+        if not bool(cfg["session_start_brief"]):
+            return _empty_for(resolved_host)
+        session_source = payload.get("source")
+        brief_res = brief.render_brief(
+            root,
+            adhd_dir,
+            mode=str(cfg["brief_mode"]),
+            session_source=str(session_source) if isinstance(session_source, str) else None,
+        )
         brief_text = str(brief_res["text"])
         if resolved_host == "antigravity":
             return 0, json.dumps(
@@ -248,6 +375,8 @@ def handle_hook_event(
         )
 
     if event == "PreToolUse":
+        if not bool(cfg["pretool_reducer"]):
+            return _empty_for(resolved_host)
         if resolved_host == "antigravity":
             tc = payload.get("toolCall")
             name = str(tc.get("name", "")) if isinstance(tc, dict) else ""
@@ -303,9 +432,36 @@ def handle_hook_event(
                 )
         return _empty_for(resolved_host)
 
+    if event == "PostToolUseFailure":
+        if bool(cfg["loop_guard"]):
+            cmd, _, cmd_log_id = _extract_command_info(payload, resolved_host, adhd_dir)
+            if cmd:
+                notices = trajectory_guard.record_command(
+                    adhd_dir, cmd, ok=False, log_id=cmd_log_id
+                )
+                notices = list(dict.fromkeys(notices))
+                if notices:
+                    if resolved_host == "antigravity":
+                        _queue_pending_notices(adhd_dir, notices)
+                        return 0, "{}"
+                    return 0, json.dumps(
+                        {
+                            "hookSpecificOutput": {
+                                "hookEventName": "PostToolUseFailure",
+                                "additionalContext": "\n".join(notices),
+                            }
+                        }
+                    )
+        return _empty_for(resolved_host)
+
     if event == "PostToolUse":
+        notices: List[str] = []
         edited_paths = _extract_edited_paths(payload, resolved_host)
-        if edited_paths and _has_open_failure_or_failing_contract(adhd_dir):
+        if (
+            bool(cfg["tamper_guard"])
+            and edited_paths
+            and _has_open_failure_or_failing_contract(adhd_dir)
+        ):
             findings: List[str] = []
             for edited in edited_paths:
                 rel = _rel_to_root(root, edited)
@@ -315,27 +471,47 @@ def handle_hook_event(
                     )
             findings = list(dict.fromkeys(findings))
             if findings:
-                if resolved_host == "antigravity":
-                    _queue_pending_notices(adhd_dir, findings)
-                    return 0, "{}"
-                return 0, json.dumps(
-                    {
-                        "hookSpecificOutput": {
-                            "hookEventName": "PostToolUse",
-                            "additionalContext": "[ADHD TAMPER WARNING] " + "; ".join(findings),
-                        }
-                    }
+                notices.append("[ADHD TAMPER WARNING] " + "; ".join(findings))
+
+        if bool(cfg["loop_guard"]):
+            if edited_paths:
+                edit_hint = _extract_edit_hint(payload, resolved_host)
+                for edited in edited_paths:
+                    rel = _rel_to_root(root, edited)
+                    notices.extend(
+                        trajectory_guard.record_edit(adhd_dir, rel, text_hint=edit_hint)
+                    )
+            cmd, cmd_ok, cmd_log_id = _extract_command_info(payload, resolved_host, adhd_dir)
+            if cmd:
+                notices.extend(
+                    trajectory_guard.record_command(adhd_dir, cmd, ok=cmd_ok, log_id=cmd_log_id)
                 )
+
+        notices = list(dict.fromkeys(notices))
+        if notices:
+            if resolved_host == "antigravity":
+                _queue_pending_notices(adhd_dir, notices)
+                return 0, "{}"
+            return 0, json.dumps(
+                {
+                    "hookSpecificOutput": {
+                        "hookEventName": "PostToolUse",
+                        "additionalContext": "\n".join(notices),
+                    }
+                }
+            )
         return _empty_for(resolved_host)
 
     if event == "PreInvocation" and resolved_host == "antigravity":
         notices = _flush_pending_notices(adhd_dir)
         if notices:
-            msg = "[ADHD TAMPER WARNING] " + "; ".join(notices)
+            msg = "\n".join(notices)
             return 0, json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": msg}}]})
         return 0, "{}"
 
     if event == "PreCompact":
+        if not bool(cfg["precompact_hook"]):
+            return _empty_for(resolved_host)
         active_items, _ = memory_store.load_effective_items(adhd_dir)
         c_items = contract.load_contract(adhd_dir)
         snap = {
@@ -357,6 +533,8 @@ def handle_hook_event(
         return 0, json.dumps({"systemMessage": msg})
 
     if event == "Stop":
+        if not bool(cfg["stop_gate"]):
+            return _empty_for(resolved_host)
         def reason_to_continue() -> Optional[str]:
             changed, _ = contract.has_changes_since_check(root, adhd_dir)
             if changed:
@@ -442,8 +620,14 @@ def merge_claude_hooks(settings_path: Path, adhd_bin: Path) -> None:
         ],
         "PostToolUse": [
             {
-                "matcher": "Edit|Write",
+                "matcher": "Edit|Write|Bash",
                 "hooks": [{"type": "command", "command": f'python3 "{bin_str}" hook --host claude PostToolUse'}],
+            }
+        ],
+        "PostToolUseFailure": [
+            {
+                "matcher": "Bash",
+                "hooks": [{"type": "command", "command": f'python3 "{bin_str}" hook --host claude PostToolUseFailure'}],
             }
         ],
         "PreCompact": [
@@ -500,7 +684,7 @@ def merge_antigravity_hooks(hooks_path: Path, adhd_bin: Path) -> None:
         ],
         "PostToolUse": [
             {
-                "matcher": "edit_file|write_file",
+                "matcher": "edit_file|write_file|run_command",
                 "hooks": [
                     {"type": "command", "command": f'python3 "{bin_str}" hook --host antigravity PostToolUse'}
                 ],
@@ -557,7 +741,7 @@ def merge_codex_hooks(hooks_path: Path, adhd_bin: Path) -> None:
         ],
         "PostToolUse": [
             {
-                "matcher": "^apply_patch$",
+                "matcher": "^(?:apply_patch|Bash)$",
                 "hooks": [
                     {
                         "type": "command",

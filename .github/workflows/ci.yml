@@ -39,4 +39,6 @@ jobs:
         run: python3 scripts/adhd.py eval offline
 
       - name: Smoke-test live eval pipeline with mock solver and holdout guard
-        run: python3 scripts/adhd.py eval live --mock --task-limit 3 --k 2
+        run: |
+          python3 scripts/adhd.py eval live --mock --task-limit 3 --k 2
+          python3 scripts/adhd.py eval live --suite scientific --mock --ablate --repo-limit 1 --k 2

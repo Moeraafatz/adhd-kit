@@ -1,172 +1,90 @@
 # ADHD-kit
 
-**The coping system for forgetful AI agents.**
+**Six standalone AI skills for developing ideas, checking evidence, building software and making films.**
 
-I built this because coding agents have the same problem people with ADHD know well: working memory runs out. After a long session the agent forgets a decision it made twenty minutes ago, loses the one real error in a wall of test output, tries an approach it already ruled out, and calls the task finished before the tests pass.
+![ADHD-kit, a metal box of six tabbed cards beside a pencil and a strip of film](docs/images/kit.jpg)
 
-ADHD-kit gives the agent a small external system. It writes decisions and dead ends down, keeps the current goal where it can see it, breaks work into checkable items, and lets a verifier decide when an item is actually done. It is Python 3.9+ standard library only, so there is nothing to install with pip.
+[Download all six skills](https://raw.githubusercontent.com/Moeraafatz/adhd-kit/main/packages/adhd-kit-skills.zip) · [Install](#install-without-a-terminal) · [See a short film example](#two-copies) · [Check the numbers](#what-got-smaller)
 
-## What it does
+Pick a skill and describe the job in your own words. Each one works independently in your AI app. The skills need no terminal, separate API key or background service. Your app supplies the model and controls access to files, browsing and tools.
 
-- **Append-only memory** in `.adhd/memory.jsonl`. Goals, constraints, decisions, facts, dead ends, lessons, and questions are appended as itemized records. New records supersede old ones instead of rewriting history. File anchors use SHA-256 so stale facts get flagged, and BM25 recall works with the standard library. Recall matches words in any language, including Arabic spelling variants and common word endings. It does not understand meaning, so when few items match it also lists other active ones for the agent to scan.
-- **Anchor-preserving command logs.** `adhd run` saves the full command output under `.adhd/logs/` and returns the useful parts: errors, `file:line` references, failures, and summaries. Short failures come back whole. The useful lines are found by pattern, so an unusual tool can still say something the short version misses. `adhd log` lets you search the saved output later without running the command again.
-- **Contract items and verifiers.** `adhd contract add` creates one testable item at a time. `adhd check` runs its verifiers, the test-tamper guard (pass `--accept-test-changes` when deliberately refactoring tests), and any promoted rules. Only `adhd check` sets `passes: true`. If there is nothing to check, or the test command runs zero tests, the check is not OK.
-- **Ranked repo map.** `adhd map` indexes symbols and references, caches the index by file mtime and size, and ranks files with Personalized PageRank using your focus files and dirty files as seeds.
-- **Deterministic brief.** `adhd brief` prints a seven section handoff with the goal at the end and no wall clock timestamps. Pinned constraints and open failures stay in the brief when the budget gets tight.
-- **Learning loop.** `adhd deadend`, `adhd lesson`, `adhd recipe`, and `adhd promote` turn repeated mistakes into regex and glob rules that `adhd check` enforces.
-- **Lifecycle hooks.** The installer adds non-destructive hooks for Claude Code, Antigravity, and OpenAI Codex CLI. They stay dormant in folders that do not contain `.adhd/`. The agent is held back once when it tries to finish after changing files without a new check, or after a check that failed. Test and build commands are wrapped with `adhd run`. In Claude Code and Antigravity they still go through your permission prompt, so you may be asked again for a command you had already allowed. In the `auto` and `dontAsk` modes of Claude Code the hook only gives a tip. Codex CLI asks you to review and trust new hooks once in `/hooks`.
-- **Visual pack.** `adhd visual init` creates `design-tokens.json` and records it as a pinned constraint. `adhd visual lint` flags hardcoded colors and sizes in CSS, SCSS, TSX, JSX, and SVG that are not in the token file. `adhd visual manifest` writes `.adhd/asset-manifest.json` with SHA-256 hashes, formats, dimensions, and editable purpose, source, and license fields. `adhd visual verify` catches missing, changed, or unlisted assets.
+## Pick a skill
 
-The repo also ships skills for `adhd`, `adhd-brainstorm`, `adhd-research`, `adhd-code`, and `adhd-visual`, plus rules for Cursor and GitHub Copilot.
+Download a single ZIP from the first column. The last column opens its instructions so you can inspect them before installation.
 
-## Install
+| Skill | Try this in a new chat | Source |
+| --- | --- | --- |
+| [Creative](https://raw.githubusercontent.com/Moeraafatz/adhd-kit/main/packages/adhd-creative.zip) | “Write a 30-second breakup scene with one actor, one phone and no dialogue. Give me two camera positions and the sound cues.” | [adhd-creative](skills/adhd-creative/SKILL.md) |
+| [Brainstorm](https://raw.githubusercontent.com/Moeraafatz/adhd-kit/main/packages/adhd-brainstorm.zip) | “People leave after lesson one. Give me two explanations and one cheap test before we reshoot.” | [adhd-brainstorm](skills/adhd-brainstorm/SKILL.md) |
+| [Research](https://raw.githubusercontent.com/Moeraafatz/adhd-kit/main/packages/adhd-research.zip) | “Check this headline against the attached study. Which words overstate the evidence?” | [adhd-research](skills/adhd-research/SKILL.md) |
+| [Code](https://raw.githubusercontent.com/Moeraafatz/adhd-kit/main/packages/adhd-code.zip) | “The API saves zero but the UI shows one after refresh. Trace the first mismatch and add a regression test.” | [adhd-code](skills/adhd-code/SKILL.md) |
+| [Visual](https://raw.githubusercontent.com/Moeraafatz/adhd-kit/main/packages/adhd-visual.zip) | “The sponsor name covers the date on mobile. Keep Arabic and English equally prominent. How should I test the fix?” | [adhd-visual](skills/adhd-visual/SKILL.md) |
+| [Core](https://raw.githubusercontent.com/Moeraafatz/adhd-kit/main/packages/adhd.zip) | “Turn these production notes into a handoff. Separate approved dates from proposals and name the next decision.” | [adhd](skills/adhd/SKILL.md) |
 
-Clone the repo, then run the installer against your project:
+## Install without a terminal
 
-```bash
-git clone https://github.com/Moeraafatz/adhd-kit.git
-cd adhd-kit
+For Claude, upload an individual ZIP as downloaded. For Gemini Apps, extract it first and select the skill folder. The collection holds six folders for copying into a skills directory. Keep each folder intact, including any references. Avoid installing a second copy with the same name.
 
-# skills, CLI, and hooks for Claude Code, Codex CLI, Cursor, Gemini CLI,
-# Antigravity, and Copilot
-./install.sh --target all --scope project --pack code --dir /path/to/your-repo
+| Host | Installation |
+| --- | --- |
+| [Claude](https://support.claude.com/en/articles/12512180-use-skills-in-claude) | Under Plugins, choose Add, then Upload plugin. Select one individual ZIP. In the Customize layout, use Skills → Create skill → Upload a skill. Enable file creation and code execution in Claude settings. An organization administrator may need to enable Skills. |
+| [Gemini Apps](https://support.google.com/gemini/answer/18977944?hl=en) | Where Skills is available, choose Create → Upload. Select a single extracted folder with SKILL.md directly inside. Confirm the preview and create the skill. |
+| [Codex](https://developers.openai.com/codex/skills/), [Antigravity](https://antigravity.google/docs/skills/), [OpenCode](https://opencode.ai/docs/skills/) and [Gemini CLI](https://geminicli.com/docs/cli/skills/) | Extract the collection. Copy the desired folders into `~/.agents/skills/` for personal use, or `.agents/skills/` within a project. |
+| [Claude Code](https://code.claude.com/docs/en/skills) | Copy the desired folders into `~/.claude/skills/` or the project's `.claude/skills/`. |
 
-# include the visual pack as well
-./install.sh --target all --scope project --pack code,visual --dir /path/to/your-repo
+**Updating an older kit?** Back up any local edits. Replace only the matching folders in your skills directory and add Creative. One shared copy serves the four tools that read `~/.agents/skills/`. Check for older copies in app-specific folders if you still see an old description. Gemini Apps uses a separate upload.
 
-# install for the current user instead of one project
-./install.sh --target all --scope global --pack code
+On macOS, use Finder's Go → Go to Folder to open a path. Create missing directories if needed. For example, Codex should see `~/.agents/skills/adhd-creative/SKILL.md`. Start a new conversation and ask for the skill by name if automatic selection is unclear. For chat-only use, paste the skill's instructions and the relevant source material into the conversation.
 
-# remove what the installer added
-./install.sh --target all --scope project --dir /path/to/your-repo --uninstall
-```
+## Two copies
 
-The installer copies skills, Cursor and Copilot rules, `.adhd/bin/adhd.py`, and the hook configuration. It does not overwrite an existing `AGENTS.md` or Copilot instructions file. If a hook settings file is not valid JSON, the installer leaves it untouched, tells you, and stops.
+*One actor. One phone. Two camera positions. Thirty seconds.*
 
-After installing, open `/hooks` in Codex CLI once if you want it to run the hooks. Codex skips new or changed non-managed hooks until you trust them. Skills under `.agents/skills/` work without that step.
+![Two silver keys on a kitchen table, one marked with blue tape. A hand slides the unmarked key under a door.](docs/images/two-keys.jpg)
 
-## How to use it
+> Sam moves the blue tape from one key to the other. The taped key goes into a pocket. The bare one slides under the door.
+>
+> Sam waits, palm flat on the floor. A scrape from the other side.
 
-Start by setting the goal and one or two constraints:
+The last sound suggests another person. Record it separately with the same key. That lets one performer play the whole scene without moving the phone during a take.
 
-```bash
-python3 .adhd/bin/adhd.py init --goal "Add CSV export to the reports page" --constraint "Python 3.9+ stdlib only"
-python3 .adhd/bin/adhd.py contract add --desc "CSV export escapes commas and quotes" --verify tests --effort high
-python3 .adhd/bin/adhd.py brief
-```
+[Read the script and timed shot plan](skills/adhd-creative/references/example.md) · [Writing and dialogue](skills/adhd-creative/references/writing.md) · [Direction, camera and lighting](skills/adhd-creative/references/production.md) · [Sound and editing](skills/adhd-creative/references/editing.md) · [Research and craft sources](skills/adhd-creative/references/evidence.md)
 
-`adhd init` creates `.adhd/`, detects the project's verifiers, and snapshots test files so the tamper guard can spot changes. `adhd brief` shows the short map pointer, current constraints, open failures, contract status, and goal.
+The cover and scene illustrations are original AI-generated concept images. The timing is a shooting plan.
 
-When you are ready to work, map the relevant files before reading the whole repo:
+## Keep everyday requests small
 
-```bash
-python3 .adhd/bin/adhd.py map --focus src/export.py --budget 1800
-```
+- **Start with the deliverable.** “Give me the final two lines in Egyptian Arabic. Keep the last word unchanged.”
+- **Revise just the change.** “Keep the opening. Replace the last five seconds so I can film it without daylight.”
+- **Ask for depth when you need it.** “Plan the whole shoot. Check whether I can perform, operate the phone and record sound alone.”
+- **Restart with a short handoff.** Ask Core for confirmed decisions, unresolved questions and the next action. Bring that summary and the necessary source material into a fresh chat.
 
-Run noisy commands through `adhd run` so raw output is kept on disk and only the useful part comes back:
+The skills ask the model to skip optional guides for routine jobs, preserve essential checks and avoid extra agents or paid tools unless requested. Your app determines what actually loads and how it counts usage.
 
-```bash
-python3 .adhd/bin/adhd.py run -- pytest -q
-python3 .adhd/bin/adhd.py log run-0001 --grep FAILED --around 2
-```
+## What got smaller?
 
-Record decisions, facts, and dead ends as you go:
+**Compared with the previous [GitHub version](https://github.com/Moeraafatz/adhd-kit/tree/2bc43a8abddaa733bd7c4ddea382d68888250e59)**, the estimated size of all names and descriptions fell **36.9%**, from 260 for five skills to 164 for six. These are the short entries an app can use to choose a skill.
 
-```bash
-python3 .adhd/bin/adhd.py remember --kind decision --text "Use the csv module" --why "It handles quoting rules" --anchor src/export.py:1-40
-python3 .adhd/bin/adhd.py stale
-python3 .adhd/bin/adhd.py recall "csv quoting"
-```
+The five original instruction bodies together fell **2.1%**. Three grew as their guidance became self-contained. Creative adds 476 estimated tokens when opened. Including it brings the full set to 1,988, up **28.7%** if you read every body at once.
 
-Pick one failing contract item and verify it:
+![Main instructions compared with GitHub v1.2.0. Core and Visual shrank. Brainstorm, Research and Code grew. Total 1,545 to 1,512.](docs/images/skills-v1.2.0.svg)
 
-```bash
-python3 .adhd/bin/adhd.py contract list
-python3 .adhd/bin/adhd.py check F1
-```
+**Compared with the earlier six-skill standalone draft**, the main instructions fell **36.6%** and names plus descriptions fell **40.1%**. This comparison shows the effect of trimming the draft.
 
-If a check fails twice, try more than one candidate directory:
+![Estimated instruction sizes fell for all six skills compared with the standalone draft, from 3,136 to 1,988 combined.](docs/images/skills-draft.svg)
 
-```bash
-python3 .adhd/bin/adhd.py check F1 --candidates ../fix-a,../fix-b
-```
+These estimates count one token per four characters, rounded up per item. They exclude optional guides, history, tools, reasoning and replies. **Actual subscription usage, cost and time savings remain unknown.**
 
-When a mistake repeats, turn it into a rule:
+[Reproduce the measurements](eval/instruction-budget.md) · [Inspect both baselines](eval/baselines/) · [See the calculation](tools/measure_skills.py)
 
-```bash
-python3 .adhd/bin/adhd.py deadend --tried "String join for CSV rows" --why "Missed embedded quotes"
-python3 .adhd/bin/adhd.py lesson --text "Use the csv module for CSV output" --tag python --global
-python3 .adhd/bin/adhd.py promote L1 --pattern "join\(.*," --glob "src/*.py" --message "Use csv.writer instead of joining strings"
-```
+### What about quality?
 
-If you are moving a project over from the old occam-kit layout:
+In an [earlier 12-prompt pilot](eval/standalone-comparison.md), one blinded AI reviewer rated 12 of 12 answers usable for each of two earlier drafts and 10 of 12 without skills. The current shorter instructions have yet to undergo that comparison. The [300 field prompts](eval/field-tests/README.md) are available for testing. They are not 300 completed trials.
 
-```bash
-python3 .adhd/bin/adhd.py migrate
-```
+The [automated tests](tests/test_standalone_skills.py) check packaging, local links and size limits. They cannot tell whether an audience will like a scene or whether a skill will improve every answer.
 
-### Visual pack
+## For developers
 
-After installing with `--pack code,visual` or `--pack all`:
+The original Python tools for project memory, logs, hooks and verification remain available separately. The standalone ZIPs contain only Markdown and a license.
 
-```bash
-python3 .adhd/bin/adhd.py visual init
-python3 .adhd/bin/adhd.py visual lint
-python3 .adhd/bin/adhd.py visual manifest
-python3 .adhd/bin/adhd.py visual verify
-```
-
-`visual init` writes a starter `design-tokens.json`. Replace its values with your own colors, type scale, spacing, and radii. `visual lint` exits with status 1 when it finds hardcoded values that are not in the token file. If a line is a real exception, add `visual-ignore` in a comment on that line.
-
-`visual manifest` writes `.adhd/asset-manifest.json`. You can fill in the `purpose`, `source`, and `license` fields by hand; the next manifest run keeps them. `visual verify` fails if an asset is missing, changed, or new and unlisted. Both commands register contract verifiers so `adhd check` can enforce them.
-
-## Evals
-
-The offline eval is deterministic, runs locally in under two seconds, and needs no API keys:
-
-```bash
-python3 scripts/adhd.py eval offline --write
-```
-
-It writes the table below to `eval/results.md`.
-
-| Probe | What it measures | Result | Pass gate | Status |
-| :--- | :--- | :--- | :--- | :--- |
-| Command Output Reducer | Hand-picked error lines kept in 6 sample logs | 17/17 (100%), size ratio 8.6% | 100% | PASS |
-| Append-Only Memory (BM25) | Recall@3, supersession leaks, staleness | 100%, 0 leaks, 100% | >=90%, 0, 100% | PASS |
-| Ranked Repo Map (PageRank) | Target dependency hit rate at 220 tokens | 100% vs 0% unranked | > unranked | PASS |
-| Cache-Safe Brief | Byte determinism and pinned survival at 75 tokens | 100% and 100% | 100% and 100% | PASS |
-| Startup Context Surface | `AGENTS.md` lines and `skills/adhd*` frontmatter | 797 tokens (34 lines and 260 skill tokens) | <=1000 tokens, <=350 skill tokens, <=100 lines | PASS |
-
-The live benchmark spends real quota, so it is opt in. There is a free mock mode for checking the pipeline:
-
-```bash
-# free smoke test of the live benchmark pipeline
-python3 scripts/adhd.py eval live --mock --task-limit 3 --k 2
-
-# real runs
-python3 scripts/adhd.py eval live --agent claude --k 3 --max-budget-usd 2.0
-python3 scripts/adhd.py eval live --agent agy --k 3
-```
-
-Token reduction is not the same thing as lower API cost. The live benchmark reports cost per solved task and pass^k from real runs instead of estimating savings from token counts.
-
-## What it can and cannot do
-
-ADHD-kit cannot edit or delete messages that are already in a host agent's context. It can control what the agent sees next: reduced logs, ranked maps, BM25 recall, the brief injected at session start and after compaction, tool guards, and what counts as verified done.
-
-## Development
-
-The design notes live in [`docs/superpowers/specs/2026-12-26-adhd-kit-design.md`](docs/superpowers/specs/2026-12-26-adhd-kit-design.md). Research references live in [`skills/adhd/references/research-foundations.md`](skills/adhd/references/research-foundations.md). Contribution rules are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
-
-Run these before sending a change:
-
-```bash
-bash -n install.sh
-python3 scripts/adhd.py audit skills --max-startup-tokens 350
-python3 -m unittest discover -s tests -v
-python3 scripts/adhd.py eval offline --write
-python3 scripts/adhd.py eval live --mock --task-limit 3 --k 2
-```
-
-MIT License. See [`LICENSE`](LICENSE).
+[Developer guide](docs/developer-tools.md) · [Offline checks](eval/results.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)

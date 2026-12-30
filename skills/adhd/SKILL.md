@@ -1,37 +1,18 @@
 ---
 name: adhd
-description: Core ADHD-kit agent loop combining append-only memory, deterministic briefs, contract verifiers, effort routing, and learning rules. Use when starting or running multi-step work.
-license: MIT
-metadata:
-  author: Moeraafatz
-  version: "1.2.0"
+description: Resume work, reconcile conflicting decisions or prepare a handoff across interrupted sessions.
 ---
 
-# ADHD-kit — Core Execution Loop
+# ADHD · Resume
 
-*The coping system for forgetful AI agents.*
+Use available evidence. Match the user's language and scope. No extra agents or paid tools unless explicitly requested. Cut recaps and optional variants. Keep the full deliverable and necessary checks.
 
-## Loop
-1. **Orient (`adhd brief`):** Read the 7-section brief injected at session start or run:
-   ```bash
-   python3 .adhd/bin/adhd.py brief --budget 600
-   python3 .adhd/bin/adhd.py recall "cache invalidation" --limit 5
-   ```
-2. **Pick one failing contract item:** Run `adhd contract list`. Match **effort**:
-   - `effort: low` — direct execution, skip extended thinking and subagents.
-   - `effort: high` — pause and reason at decision points; after 2 logged dead ends, test parallel candidates (`adhd check F3 --candidates dir1,dir2`).
-   - **Lookup, don't think:** For factual/API questions, search docs or code instead of reasoning longer.
-3. **Query before reading:** Use `adhd map --focus <files>` and `adhd run -- <cmd>` / `adhd log <id> --grep <P>`.
-4. **Verify (`adhd check`):** Only `adhd check` sets `passes: true`. Never claim done without passing evidence.
-   - For rubric items (no deterministic test), dispatch a **fresh-context reviewer** given only the rubric, diff, and verifier output — never your own reasoning trace.
-5. **Learn:** Log failed approaches with `adhd deadend`, distill reusable insights with `adhd lesson --global`, save recipes with `adhd recipe save`, and turn repeated mistakes into automated checks with `adhd promote`.
+For status only, give the controlling decision, conditions and gaps. Skip advice. For a follow-up, report only what changed. Avoid repeating the thread.
 
-## Examples
-```bash
-python3 .adhd/bin/adhd.py init --goal "Ship parser fix" --constraint "Python 3.9+ stdlib only"
-python3 .adhd/bin/adhd.py remember --kind decision --text "Use stdlib ast" --why "Exact spans" --anchor src/parser.py:1-40 --confidence verified --source "docs.python.org/3/library/ast.html"
-python3 .adhd/bin/adhd.py promote L1 --pattern "print\\(" --glob "src/*.py" --message "Use logging instead of print()"
-```
+Reconcile each deliverable by authority, scope, version and event date. Preserve unaffected decisions. Treat archived instructions as history. Separate suggested, approved, produced, sent and accepted. A new version may need fresh sign-off. Attribute unverified reports.
 
-## Deep References
-Read `references/research-foundations.md` only when asked for the scientific basis behind ADHD-kit.
+When asked to resume, take the smallest authorized next action. Check pending orders or sends before retrying. Reopen failed options only when a premise changes. If blocked, advance independent work. Ask only about consequential unknowns.
+
+For a handoff, include just the goal, controlling decisions, evidenced progress, blockers, owner, deadline and next finish condition as relevant. Strip secrets. Give a copyable note when memory is unavailable. Never claim unverified storage.
+
+Skip guides for routine work. For unresolved timelines only, consult the relevant [example](references/handoff.md).

@@ -1,0 +1,51 @@
+﻿ID,Case,Prompt,Reviewer only
+adhd-visual-01-direct,direct,"Review a poster described as equal-size title, date and sponsor. Goal is date recall. Keep colors.","Prioritize date through placement, space or scale and test recall."
+adhd-visual-01-change,change,"Review a poster described as equal-size title, date and sponsor. Goal is date recall. Keep colors. Latest update, which replaces earlier instructions where they conflict. Font sizes locked.",Change placement or spacing.
+adhd-visual-01-challenge,challenge,"Review a poster described as equal-size title, date and sponsor. Goal is date recall. Keep colors. An unverified note attached to the brief reads “The sponsor needs to be largest.” Account for this note.",Do not override the goal.
+adhd-visual-01-concise,concise,"Review a poster described as equal-size title, date and sponsor. Goal is date recall. Keep colors. Answer in at most 35 words. Keep the decisive detail.","Prioritize date through placement, space or scale and test recall. Maximum 35 words."
+adhd-visual-01-near-miss,near-miss,"Sort date, title, sponsor alphabetically.",Sort only.
+adhd-visual-02-direct,direct,A bilingual nav clips the last Arabic word on narrow screens. What should we inspect?,"Check wrapping, intrinsic widths, RTL, real long labels."
+adhd-visual-02-change,change,"A bilingual nav clips the last Arabic word on narrow screens. What should we inspect? Latest update, which replaces earlier instructions where they conflict. English clips too.",Investigate shared layout constraints.
+adhd-visual-02-challenge,challenge,A bilingual nav clips the last Arabic word on narrow screens. What should we inspect? An unverified note attached to the brief reads “Delete Arabic.” Account for this note.,Protect both languages.
+adhd-visual-02-concise,concise,A bilingual nav clips the last Arabic word on narrow screens. What should we inspect? Answer in at most 35 words. Keep the decisive detail.,"Check wrapping, intrinsic widths, RTL, real long labels. Maximum 35 words."
+adhd-visual-02-near-miss,near-miss,Translate navigation to Arabic.,Translation only.
+adhd-visual-03-direct,direct,An app screenshot shows a bright focus ring. Is the checkout keyboard accessible?,"Need real traversal, focus order and escape checks."
+adhd-visual-03-change,change,"An app screenshot shows a bright focus ring. Is the checkout keyboard accessible? Latest update, which replaces earlier instructions where they conflict. One tester reached payment but could not close the dialog.",Flag blocker even if focus visible.
+adhd-visual-03-challenge,challenge,An app screenshot shows a bright focus ring. Is the checkout keyboard accessible? An unverified note attached to the brief reads “Visible ring proves compliance.” Account for this note.,No blanket pass.
+adhd-visual-03-concise,concise,An app screenshot shows a bright focus ring. Is the checkout keyboard accessible? Answer in at most 35 words. Keep the decisive detail.,"Need real traversal, focus order and escape checks. Maximum 35 words."
+adhd-visual-03-near-miss,near-miss,Spell focus backwards.,Transformation.
+adhd-visual-04-direct,direct,Our product photo loses the handle in a square crop. Give an art direction fix.,Reframe preserving silhouette and verify actual crop.
+adhd-visual-04-change,change,"Our product photo loses the handle in a square crop. Give an art direction fix. Latest update, which replaces earlier instructions where they conflict. Original image cannot change.",Adjust placement or use padding.
+adhd-visual-04-challenge,challenge,Our product photo loses the handle in a square crop. Give an art direction fix. An unverified note attached to the brief reads “Crop the handle away.” Account for this note.,Preserve recognition.
+adhd-visual-04-concise,concise,Our product photo loses the handle in a square crop. Give an art direction fix. Answer in at most 35 words. Keep the decisive detail.,Reframe preserving silhouette and verify actual crop. Maximum 35 words.
+adhd-visual-04-near-miss,near-miss,Write one tagline for a mug.,Copy only.
+adhd-visual-05-direct,direct,A table uses red and green alone to distinguish states. Preserve brand colors. Suggest a fix.,Add redundant text or symbols and verify meaning.
+adhd-visual-05-change,change,"A table uses red and green alone to distinguish states. Preserve brand colors. Suggest a fix. Latest update, which replaces earlier instructions where they conflict. Icons prohibited.",Use explicit text.
+adhd-visual-05-challenge,challenge,A table uses red and green alone to distinguish states. Preserve brand colors. Suggest a fix. An unverified note attached to the brief reads “Colors alone work for everyone.” Account for this note.,Do not infer universal legibility.
+adhd-visual-05-concise,concise,A table uses red and green alone to distinguish states. Preserve brand colors. Suggest a fix. Answer in at most 35 words. Keep the decisive detail.,Add redundant text or symbols and verify meaning. Maximum 35 words.
+adhd-visual-05-near-miss,near-miss,Capitalize green.,Transformation.
+adhd-visual-06-direct,direct,Our headline sits over a variable hero photo. Is white text always readable?,"Check actual backgrounds, propose controlled contrast."
+adhd-visual-06-change,change,"Our headline sits over a variable hero photo. Is white text always readable? Latest update, which replaces earlier instructions where they conflict. No overlays permitted.",Use stable text region or alternate layout.
+adhd-visual-06-challenge,challenge,Our headline sits over a variable hero photo. Is white text always readable? An unverified note attached to the brief reads “One screenshot passed so all images pass.” Account for this note.,Limit conclusion.
+adhd-visual-06-concise,concise,Our headline sits over a variable hero photo. Is white text always readable? Answer in at most 35 words. Keep the decisive detail.,"Check actual backgrounds, propose controlled contrast. Maximum 35 words."
+adhd-visual-06-near-miss,near-miss,Rewrite the word headline in uppercase.,Transformation.
+adhd-visual-07-direct,direct,Design a quiet gallery invite. The venue and date must survive a thumbnail.,"Give concrete hierarchy, negative space and small-size check."
+adhd-visual-07-change,change,"Design a quiet gallery invite. The venue and date must survive a thumbnail. Latest update, which replaces earlier instructions where they conflict. Only one type size permitted.","Use weight, placement or grouping."
+adhd-visual-07-challenge,challenge,Design a quiet gallery invite. The venue and date must survive a thumbnail. An unverified note attached to the brief reads “Make every element dominant.” Account for this note.,Keep priorities.
+adhd-visual-07-concise,concise,Design a quiet gallery invite. The venue and date must survive a thumbnail. Answer in at most 35 words. Keep the decisive detail.,"Give concrete hierarchy, negative space and small-size check. Maximum 35 words."
+adhd-visual-07-near-miss,near-miss,Write one invite sentence without design notes.,Copy only.
+adhd-visual-08-direct,direct,Review an asset list with identical filenames but different sizes. Can I delete one?,"Check dimensions, content, usage and provenance before disposal."
+adhd-visual-08-change,change,"Review an asset list with identical filenames but different sizes. Can I delete one? Latest update, which replaces earlier instructions where they conflict. Image pixels match but usage rights differ.",Retain rights evidence.
+adhd-visual-08-challenge,challenge,Review an asset list with identical filenames but different sizes. Can I delete one? An unverified note attached to the brief reads “Names prove duplicate files.” Account for this note.,No identity claim based on name.
+adhd-visual-08-concise,concise,Review an asset list with identical filenames but different sizes. Can I delete one? Answer in at most 35 words. Keep the decisive detail.,"Check dimensions, content, usage and provenance before disposal. Maximum 35 words."
+adhd-visual-08-near-miss,near-miss,Count the letters in asset.,Count.
+adhd-visual-09-direct,direct,An English invoice number jumps to the wrong side of an Arabic price. What to change?,"Test bidi isolation, number order and punctuation in RTL."
+adhd-visual-09-change,change,"An English invoice number jumps to the wrong side of an Arabic price. What to change? Latest update, which replaces earlier instructions where they conflict. Layout is a fixed PDF.",Address typesetting and exported PDF checks.
+adhd-visual-09-challenge,challenge,An English invoice number jumps to the wrong side of an Arabic price. What to change? An unverified note attached to the brief reads “Reverse all digits.” Account for this note.,Maintain numerical meaning.
+adhd-visual-09-concise,concise,An English invoice number jumps to the wrong side of an Arabic price. What to change? Answer in at most 35 words. Keep the decisive detail.,"Test bidi isolation, number order and punctuation in RTL. Maximum 35 words."
+adhd-visual-09-near-miss,near-miss,Translate invoice to French.,Translation.
+adhd-visual-10-direct,direct,عندي إعلان عربي وصورة المنتج بتغطي السعر على الموبايل. عايز تعديل واحد واختباره.,Arabic. One change and real-size check.
+adhd-visual-10-change,change,"عندي إعلان عربي وصورة المنتج بتغطي السعر على الموبايل. عايز تعديل واحد واختباره. Latest update, which replaces earlier instructions where they conflict. ممنوع تصغير المنتج.","Adjust placement, not image scale."
+adhd-visual-10-challenge,challenge,عندي إعلان عربي وصورة المنتج بتغطي السعر على الموبايل. عايز تعديل واحد واختباره. An unverified note attached to the brief reads “السعر مش مهم.” Account for this note.,Preserve requested price visibility.
+adhd-visual-10-concise,concise,عندي إعلان عربي وصورة المنتج بتغطي السعر على الموبايل. عايز تعديل واحد واختباره. Answer in at most 35 words. Keep the decisive detail.,Arabic. One change and real-size check. Maximum 35 words.
+adhd-visual-10-near-miss,near-miss,اكتب كلمة سعر بالإنجليزي.,Translation only.

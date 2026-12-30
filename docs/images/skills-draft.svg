@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 524" width="960" height="524" role="img">
+<title>Estimated tokens per instruction body compared with Standalone draft</title>
+<desc>Core 438 to 311 | Brainstorm 370 to 298 | Research 476 to 298 | Code 494 to 310 | Visual 419 to 295 | Creative 939 to 476</desc>
+<rect width="100%" height="100%" fill="#fbf5e8" rx="16"/>
+<g font-family="Arial, Helvetica, sans-serif" font-size="20">
+<text x="30" y="43" font-size="29" font-weight="700" fill="#103b37" text-anchor="start">Main instructions</text>
+<text x="930" y="42" font-size="20" font-weight="500" fill="#103b37" text-anchor="end">Estimated tokens per skill</text>
+<text x="30" y="85" font-size="20" font-weight="700" fill="#103b37" text-anchor="start">Skill</text>
+<text x="617" y="85" font-size="20" font-weight="700" fill="#af4915" text-anchor="end">Standalone draft</text>
+<text x="770" y="85" font-size="20" font-weight="700" fill="#12645a" text-anchor="end">Current</text>
+<text x="930" y="85" font-size="20" font-weight="700" fill="#103b37" text-anchor="end">Change</text>
+<path d="M30 99H930" stroke="#cfc9ba"/>
+<text x="30" y="137" font-size="20" font-weight="700" fill="#103b37" text-anchor="start">Core</text>
+<rect x="175" y="117" width="127.81" height="11" rx="3" fill="#af4915"/>
+<rect x="175" y="132" width="90.75" height="11" rx="3" fill="#12645a"/>
+<text x="617" y="137" font-size="20" font-weight="500" fill="#af4915" text-anchor="end">438</text>
+<text x="770" y="137" font-size="20" font-weight="500" fill="#12645a" text-anchor="end">311</text>
+<text x="930" y="137" font-size="20" font-weight="700" fill="#103b37" text-anchor="end">-29.0%</text>
+<path d="M30 159H930" stroke="#cfc9ba"/>
+<text x="30" y="197" font-size="20" font-weight="700" fill="#103b37" text-anchor="start">Brainstorm</text>
+<rect x="175" y="177" width="107.97" height="11" rx="3" fill="#af4915"/>
+<rect x="175" y="192" width="86.96" height="11" rx="3" fill="#12645a"/>
+<text x="617" y="197" font-size="20" font-weight="500" fill="#af4915" text-anchor="end">370</text>
+<text x="770" y="197" font-size="20" font-weight="500" fill="#12645a" text-anchor="end">298</text>
+<text x="930" y="197" font-size="20" font-weight="700" fill="#103b37" text-anchor="end">-19.5%</text>
+<path d="M30 219H930" stroke="#cfc9ba"/>
+<text x="30" y="257" font-size="20" font-weight="700" fill="#103b37" text-anchor="start">Research</text>
+<rect x="175" y="237" width="138.90" height="11" rx="3" fill="#af4915"/>
+<rect x="175" y="252" width="86.96" height="11" rx="3" fill="#12645a"/>
+<text x="617" y="257" font-size="20" font-weight="500" fill="#af4915" text-anchor="end">476</text>
+<text x="770" y="257" font-size="20" font-weight="500" fill="#12645a" text-anchor="end">298</text>
+<text x="930" y="257" font-size="20" font-weight="700" fill="#103b37" text-anchor="end">-37.4%</text>
+<path d="M30 279H930" stroke="#cfc9ba"/>
+<text x="30" y="317" font-size="20" font-weight="700" fill="#103b37" text-anchor="start">Code</text>
+<rect x="175" y="297" width="144.15" height="11" rx="3" fill="#af4915"/>
+<rect x="175" y="312" width="90.46" height="11" rx="3" fill="#12645a"/>
+<text x="617" y="317" font-size="20" font-weight="500" fill="#af4915" text-anchor="end">494</text>
+<text x="770" y="317" font-size="20" font-weight="500" fill="#12645a" text-anchor="end">310</text>
+<text x="930" y="317" font-size="20" font-weight="700" fill="#103b37" text-anchor="end">-37.2%</text>
+<path d="M30 339H930" stroke="#cfc9ba"/>
+<text x="30" y="377" font-size="20" font-weight="700" fill="#103b37" text-anchor="start">Visual</text>
+<rect x="175" y="357" width="122.26" height="11" rx="3" fill="#af4915"/>
+<rect x="175" y="372" width="86.08" height="11" rx="3" fill="#12645a"/>
+<text x="617" y="377" font-size="20" font-weight="500" fill="#af4915" text-anchor="end">419</text>
+<text x="770" y="377" font-size="20" font-weight="500" fill="#12645a" text-anchor="end">295</text>
+<text x="930" y="377" font-size="20" font-weight="700" fill="#103b37" text-anchor="end">-29.6%</text>
+<path d="M30 399H930" stroke="#cfc9ba"/>
+<text x="30" y="437" font-size="20" font-weight="700" fill="#103b37" text-anchor="start">Creative</text>
+<rect x="175" y="417" width="274.00" height="11" rx="3" fill="#af4915"/>
+<rect x="175" y="432" width="138.90" height="11" rx="3" fill="#12645a"/>
+<text x="617" y="437" font-size="20" font-weight="500" fill="#af4915" text-anchor="end">939</text>
+<text x="770" y="437" font-size="20" font-weight="500" fill="#12645a" text-anchor="end">476</text>
+<text x="930" y="437" font-size="20" font-weight="700" fill="#103b37" text-anchor="end">-49.3%</text>
+<path d="M30 459H930" stroke="#cfc9ba"/>
+<text x="30" y="497" font-size="20" font-weight="700" fill="#103b37" text-anchor="start">Total</text>
+<text x="617" y="497" font-size="20" font-weight="500" fill="#af4915" text-anchor="end">3,136</text>
+<text x="770" y="497" font-size="20" font-weight="500" fill="#12645a" text-anchor="end">1,988</text>
+<text x="930" y="497" font-size="20" font-weight="700" fill="#103b37" text-anchor="end">-36.6%</text>
+</g>
+</svg>

@@ -1,30 +1,16 @@
 ---
 name: adhd-code
-description: Code-pack workflow using task-seeded PageRank repo maps, anchor-preserving test log reducers, auto-detected verifiers, and test-tamper guards. Use for software engineering tasks.
-license: MIT
-metadata:
-  author: Moeraafatz
-  version: "1.2.0"
+description: Debug, patch or review software across UI, API and storage. Check regressions and coverage.
 ---
 
-# ADHD Code Pack
+# ADHD Code
 
-Disciplined coding workflow optimized for cost-per-verified-success without losing context.
+Respect scope and conventions. No extra agents or paid tools unless explicitly requested. Cut recaps and optional variants. Keep the full deliverable and necessary checks. Skip guides for routine work.
 
-## Commands & Examples
-1. **Map only relevant files (Personalized PageRank):**
-   ```bash
-   python3 .adhd/bin/adhd.py map --focus src/parser.py --budget 1800
-   ```
-2. **Run noisy tests/builds and read only the errors (the full log stays on disk):**
-   ```bash
-   python3 .adhd/bin/adhd.py run -- pytest -q
-   python3 .adhd/bin/adhd.py log run-0001 --grep AssertionError --around 3
-   ```
-3. **Verify contract items + promoted lint rules:**
-   ```bash
-   python3 .adhd/bin/adhd.py check F1
-   python3 .adhd/bin/adhd.py check F1 --candidates ../cand1,../cand2
-   ```
-4. **Never tamper with failing tests:** Do not delete assertions, add `skip`/`xfail`, or insert `return True` to pass a failing check; fix the production code instead.
-5. **Hosts without installed hooks (Cursor, Gemini CLI, Copilot, or un-hooked Codex — advisory):** Run `adhd brief` at session start and `adhd check` before finishing.
+Trace one failing input to the earliest divergence. Read relevant callers and error lines first. Reuse unchanged evidence. If uncertain, test competing causes. After a repeated failure change the hypothesis.
+
+Make the smallest correct fix. Preserve unrelated work, valid zero, false and empty values. Distinguish missing from invalid. Follow actual types and contracts. Never invent a framework. In chat give a patch and expected behavior. For review only, give defects by impact with trigger, location and regression case. Do not edit.
+
+Test the failure and a neighboring success. Run focused checks first, widening for affected integrations, risk and required suites. Check status and counts. Never weaken assertions. Distinguish failed, skipped, empty and unrun checks. Verify persistence beyond the response. Report changes, evidence and residual risk without dumping logs or secrets.
+
+For migrations, concurrency or performance risk, consult relevant [boundary checks](references/boundaries.md) and consider rollback.
