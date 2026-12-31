@@ -55,19 +55,19 @@ def cover(old, new):
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="196" viewBox="0 0 1000 196" role="img">
 <title>Characters in all skill names and descriptions</title>
 <desc>v1.2.0, {len(old)} skills, {a} characters. Current, {len(new)} skills, {b} characters.</desc>
-<rect width="1000" height="196" rx="12" fill="#101722"/>
-<g font-family="Arial, Helvetica, sans-serif" fill="#f4f7fb">
+<rect x="0.5" y="0.5" width="999" height="195" rx="12" fill="#fff" stroke="#dedede"/>
+<g font-family="Arial, Helvetica, sans-serif" fill="#171717">
 <text x="32" y="44" font-size="25" font-weight="bold">Skill names and descriptions</text>
-<text x="965" y="44" text-anchor="end" font-size="21" fill="#abbace">Characters</text>
+<text x="965" y="44" text-anchor="end" font-size="21" fill="#5b5b5b">Characters</text>
 <g font-size="22">
-<text x="32" y="101" fill="#c5cfdd">v1.2.0  ·  {len(old)} skills</text>
+<text x="32" y="101" fill="#606060">v1.2.0  ·  {len(old)} skills</text>
 <text x="32" y="155">Current  ·  {len(new)} skills</text>
-<rect x="245" y="82" width="{previous:.2f}" height="22" rx="3" fill="#8294ab"/>
-<rect x="245" y="136" width="{width:.2f}" height="22" rx="3" fill="#56e4c5"/>
+<rect x="245" y="82" width="{previous:.2f}" height="22" rx="3" fill="#949494"/>
+<rect x="245" y="136" width="{width:.2f}" height="22" rx="3" fill="#171717"/>
 <g text-anchor="end" font-weight="bold">
-<text x="965" y="101" fill="#c5cfdd">{a:,}</text>
+<text x="965" y="101" fill="#606060">{a:,}</text>
 <text x="965" y="155">{b:,}</text>
-<text x="823" y="155" fill="#56e4c5">{change:+.1%}</text>
+<text x="823" y="155" fill="#171717">{change:+.1%}</text>
 </g></g></g></svg>
 """
 
@@ -76,19 +76,19 @@ def lens_chart():
     parts = ['<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="354" viewBox="0 0 1000 354" role="img">',
              '<title>Horizontal coverage at two metres on a 36 mm wide sensor</title>',
              '<desc>Longer focal lengths cover less width at the same camera position.</desc>',
-             '<rect width="1000" height="354" fill="#101722" rx="12"/>',
-             '<g font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#f4f7fb">',
+             '<rect x="0.5" y="0.5" width="999" height="353" fill="#fff" stroke="#dedede" rx="12"/>',
+             '<g font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#171717">',
              '<text x="32" y="45" font-size="26" font-weight="bold">Frame width at 2 m</text>',
-             '<text x="968" y="45" text-anchor="end" fill="#b7c4d5">36 mm sensor width  ·  landscape</text>']
+             '<text x="968" y="45" text-anchor="end" fill="#5b5b5b">36 mm sensor width  ·  landscape</text>']
     for i, f in enumerate((24, 35, 50, 85)):
         y = 105 + 52*i
         angle = math.degrees(2 * math.atan(18 / f))
         span = 2 * 36 / f
         parts.extend([f'<text x="32" y="{y}">{f} mm</text>',
-                      f'<rect x="163" y="{y-19}" width="{span * 180:.2f}" height="20" rx="3" fill="#56e4c5"/>',
+                      f'<rect x="163" y="{y-19}" width="{span * 180:.2f}" height="20" rx="3" fill="#171717"/>',
                       f'<text x="836" y="{y}" text-anchor="end">{span:.2f} m</text>',
-                      f'<text x="968" y="{y}" fill="#b7c4d5" text-anchor="end">{angle:.1f}°</text>'])
-    parts.append('<text x="32" y="319" font-size="20" fill="#b7c4d5">Horizontal angle of view   /   Ideal rectilinear projection, no crop</text></g></svg>')
+                      f'<text x="968" y="{y}" fill="#5b5b5b" text-anchor="end">{angle:.1f}°</text>'])
+    parts.append('<text x="32" y="319" font-size="20" fill="#5b5b5b">Horizontal angle of view   /   Ideal rectilinear projection, no crop</text></g></svg>')
     return "\n".join(parts) + "\n"
 
 

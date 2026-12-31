@@ -1,8 +1,6 @@
-# ADHD-kit
+# ![ADHD-kit — Six independent AI skills for creative and technical work.](docs/images/cover.svg)
 
-![ADHD-kit. One task, 47 tabs. A black-and-white photograph of a cat staring intently upwards.](docs/images/cover-bw.jpg)
-
-Six independent AI skills for **Codex, Claude, Gemini, Antigravity and OpenCode**. Turn a rough idea into a shootable scene, check a claim, trace a bug or resume a project without replaying the whole conversation.
+Works with **Codex, Claude, Gemini, Antigravity and OpenCode**. Turn a rough idea into a shootable scene, check a claim, trace a bug or resume a project without replaying the whole conversation.
 
 **[Download all six](https://raw.githubusercontent.com/Moeraafatz/adhd-kit/main/packages/adhd-kit-skills.zip)** · [العربية](docs/arabic.md) · [Choose one](#choose-one-skill) · [Install](#install) · [Examples](docs/examples.md) · [CI results](https://github.com/Moeraafatz/adhd-kit/actions/workflows/ci.yml) · [MIT](LICENSE)
 
@@ -57,8 +55,6 @@ For a revision, name the lines that may change. For a fresh chat, ask Core to re
 
 </details>
 
-![Meanwhile, the agent opened another tab. A black-and-white photograph of a cat paw on a keyboard.](docs/images/another-tab-bw.jpg)
-
 ## From script to lens choice
 
 > One performer, one phone, no dialogue. Show a separation in 30 seconds.
@@ -73,6 +69,8 @@ Those are geometric estimates. For a phone, check the actual video crop and focu
 
 ## What the evidence shows
 
+![Estimated instruction sizes by skill, compared with the original GitHub release.](docs/images/skills-v1.2.0.svg)
+
 | Comparison | Result | Evidence |
 | --- | --- | --- |
 | Same five instruction bodies since v1.2.0 | 6,170 → 6,038 characters, down 2.1%. Brainstorm, Code and Research grew. | [Per-skill data](eval/skill-characters.csv) |
@@ -85,5 +83,3 @@ Those are geometric estimates. For a phone, check the actual video crop and focu
 If a skill helped you finish a real task, **star this repo** to find it again. If an answer needed a correction, [share a small, anonymized example](https://github.com/Moeraafatz/adhd-kit/issues/new?template=skill-feedback.md). A prompt and the first thing that went wrong are enough.
 
 [300 prompts available for testing](eval/field-tests/README.md) · [Contribute](CONTRIBUTING.md) · [Optional Python toolkit for project memory, logs and checks](docs/developer-tools.md)
-
-[Photograph credits and licenses](docs/images/CREDITS.md).

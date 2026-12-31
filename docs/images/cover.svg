@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="228" viewBox="0 0 1000 228" role="img" aria-labelledby="title description">
+  <title id="title">ADHD-kit</title>
+  <desc id="description">Six independent AI skills for creative and technical work. The logo uses six geometric modules, one slightly offset.</desc>
+  <rect x="0.5" y="0.5" width="999" height="227" rx="12" fill="#fff" stroke="#dedede"/>
+  <g fill="#111" transform="translate(300 62)">
+    <rect x="0" y="0" width="20" height="20" rx="3"/>
+    <rect x="28" y="0" width="20" height="20" rx="3"/>
+    <rect x="58" y="-8" width="20" height="20" rx="3"/>
+    <rect x="0" y="28" width="20" height="20" rx="3"/>
+    <rect x="28" y="28" width="20" height="20" rx="3"/>
+    <rect x="56" y="28" width="20" height="20" rx="3"/>
+  </g>
+  <text x="400" y="116" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="72" letter-spacing="-2.2" fill="#111">ADHD-kit</text>
+  <text x="500" y="178" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="400" font-size="27" fill="#535353">Six independent AI skills for creative and technical work.</text>
+</svg>
