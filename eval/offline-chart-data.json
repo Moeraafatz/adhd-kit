@@ -1,0 +1,101 @@
+{
+  "brief": {
+    "deterministic": true,
+    "pinned_survival": 1.0
+  },
+  "brief_deterministic": true,
+  "brief_pinned_survival": 1.0,
+  "map": {
+    "ranked_hit_rate": 1.0,
+    "unranked_hit_rate": 0.0
+  },
+  "memory": {
+    "recall_at_3": 1.0,
+    "staleness_accuracy": 1.0,
+    "supersession_leak": 0
+  },
+  "memory_recall_at_3": 1.0,
+  "ok": true,
+  "ranked_map_hit_rate": 1.0,
+  "reducer": {
+    "anchor_preservation": 1.0,
+    "anchors_found": 17,
+    "anchors_kept": 17,
+    "raw_tokens": 7596,
+    "reduced_tokens": 651,
+    "size_ratio": 0.0857
+  },
+  "reducer_anchor_preservation": 1.0,
+  "staleness_accuracy": 1.0,
+  "startup_surface": {
+    "agents_lines": 12,
+    "agents_tokens": 226,
+    "errors": [],
+    "max_agents_lines": 25,
+    "max_skill_tokens": 350,
+    "max_total_tokens": 600,
+    "ok": true,
+    "skills_report": {
+      "budget_ok": true,
+      "max_startup_tokens": 350,
+      "ok": true,
+      "skills": [
+        {
+          "body_tokens": 311,
+          "folder": "adhd",
+          "issues": [],
+          "name": "adhd",
+          "ok": true,
+          "startup_tokens": 25
+        },
+        {
+          "body_tokens": 298,
+          "folder": "adhd-brainstorm",
+          "issues": [],
+          "name": "adhd-brainstorm",
+          "ok": true,
+          "startup_tokens": 29
+        },
+        {
+          "body_tokens": 310,
+          "folder": "adhd-code",
+          "issues": [],
+          "name": "adhd-code",
+          "ok": true,
+          "startup_tokens": 26
+        },
+        {
+          "body_tokens": 476,
+          "folder": "adhd-creative",
+          "issues": [],
+          "name": "adhd-creative",
+          "ok": true,
+          "startup_tokens": 32
+        },
+        {
+          "body_tokens": 298,
+          "folder": "adhd-research",
+          "issues": [],
+          "name": "adhd-research",
+          "ok": true,
+          "startup_tokens": 26
+        },
+        {
+          "body_tokens": 295,
+          "folder": "adhd-visual",
+          "issues": [],
+          "name": "adhd-visual",
+          "ok": true,
+          "startup_tokens": 26
+        }
+      ],
+      "total_body_tokens": 1988,
+      "total_startup_tokens": 164
+    },
+    "skills_startup_tokens": 164,
+    "total_startup_tokens": 390
+  },
+  "startup_surface_ok": true,
+  "supersession_leak": 0,
+  "unranked_map_hit_rate": 0.0
+}

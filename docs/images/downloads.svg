@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="348" viewBox="0 0 1000 348" role="img">
+<title>Download size · standalone ZIPs</title><desc>Compressed archive file sizes: Core: 3042 bytes | Brainstorm: 3595 bytes | Research: 3698 bytes | Code: 3160 bytes | Visual: 3275 bytes | Creative: 15139 bytes. All six in one archive: 31799 bytes.</desc>
+<rect x="0.5" y="0.5" width="999" height="347" rx="12" fill="#fff" stroke="#dedede"/>
+<g font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#171717">
+<text x="32" y="43" font-size="26" fill="#171717" font-weight="700" text-anchor="start">Download size · standalone ZIPs</text>
+<text x="968" y="43" font-size="22" fill="#171717" font-weight="700" text-anchor="end">All six · 31.1 KiB</text>
+<text x="32" y="96" font-size="22" fill="#171717" font-weight="400" text-anchor="start">Core</text>
+<rect x="195" y="79" width="114.53" height="18" rx="3" fill="#171717"/>
+<text x="968" y="96" font-size="22" fill="#171717" font-weight="400" text-anchor="end">3.0 KiB</text>
+<text x="32" y="136" font-size="22" fill="#171717" font-weight="400" text-anchor="start">Brainstorm</text>
+<rect x="195" y="119" width="135.36" height="18" rx="3" fill="#171717"/>
+<text x="968" y="136" font-size="22" fill="#171717" font-weight="400" text-anchor="end">3.5 KiB</text>
+<text x="32" y="176" font-size="22" fill="#171717" font-weight="400" text-anchor="start">Research</text>
+<rect x="195" y="159" width="139.23" height="18" rx="3" fill="#171717"/>
+<text x="968" y="176" font-size="22" fill="#171717" font-weight="400" text-anchor="end">3.6 KiB</text>
+<text x="32" y="216" font-size="22" fill="#171717" font-weight="400" text-anchor="start">Code</text>
+<rect x="195" y="199" width="118.98" height="18" rx="3" fill="#171717"/>
+<text x="968" y="216" font-size="22" fill="#171717" font-weight="400" text-anchor="end">3.1 KiB</text>
+<text x="32" y="256" font-size="22" fill="#171717" font-weight="400" text-anchor="start">Visual</text>
+<rect x="195" y="239" width="123.31" height="18" rx="3" fill="#171717"/>
+<text x="968" y="256" font-size="22" fill="#171717" font-weight="400" text-anchor="end">3.2 KiB</text>
+<text x="32" y="296" font-size="22" fill="#171717" font-weight="400" text-anchor="start">Creative</text>
+<rect x="195" y="279" width="570.00" height="18" rx="3" fill="#171717"/>
+<text x="968" y="296" font-size="22" fill="#171717" font-weight="400" text-anchor="end">14.8 KiB</text>
+<text x="32" y="330" font-size="18" fill="#606060" font-weight="400" text-anchor="start">File sizes on disk • no bundled runtime or model • download bytes are not prompt tokens</text>
+</g></svg>

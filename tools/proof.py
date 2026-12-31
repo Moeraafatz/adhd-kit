@@ -9,8 +9,10 @@ from pathlib import Path
 
 if __package__:
     from .measure_skills import ROOT, SKILLS, parse_frontmatter
+    from . import evidence_charts
 else:
     from measure_skills import ROOT, SKILLS, parse_frontmatter
+    import evidence_charts
 
 
 def counts(sources):
@@ -96,6 +98,17 @@ def artifacts():
     old, new = inputs()
     yield "docs/images/discovery.svg", cover(old, new)
     yield "docs/images/lens-width.svg", lens_chart()
+    yield "docs/images/selected-skill.svg", evidence_charts.selected_skill_chart(old, new, SKILLS)
+    yield "docs/images/pilot.svg", evidence_charts.pilot_chart(
+        (ROOT / "eval/standalone-comparison.md").read_text("utf-8"))
+    yield "docs/images/downloads.svg", evidence_charts.downloads_chart(ROOT, SKILLS)
+
+    # The source directory is added by measure_skills. No live model or network call.
+    from eval_harness import run_offline_eval
+    report = run_offline_eval(ROOT)
+    yield "docs/images/log-reduction.svg", evidence_charts.log_chart(report)
+    yield "docs/images/developer-probes.svg", evidence_charts.developer_chart(report)
+    yield "eval/offline-chart-data.json", json.dumps(report, indent=2, sort_keys=True) + "\n"
     yield "eval/skill-characters.csv", table(old, new)
     hashes = [hashlib.sha256(p.read_bytes()).hexdigest() + "  " + p.name
               for p in sorted((ROOT / "packages").glob("*.zip"))]

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="290" viewBox="0 0 1000 290" role="img">
+<title>Earlier blind pilot · usable answers</title><desc>12 prompts per condition, one AI reviewer. Both skill versions were earlier drafts. Revised: 12 usable out of 12 | Previous: 12 usable out of 12 | Unaided: 10 usable out of 12</desc>
+<rect x="0.5" y="0.5" width="999" height="289" rx="12" fill="#fff" stroke="#dedede"/>
+<g font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#171717">
+<text x="32" y="43" font-size="26" fill="#171717" font-weight="700" text-anchor="start">Earlier blind pilot · usable answers</text>
+<text x="968" y="43" font-size="19" fill="#606060" font-weight="400" text-anchor="end">12 prompts per condition</text>
+<text x="32" y="95" font-size="22" fill="#171717" font-weight="400" text-anchor="start">Revised draft</text>
+<rect x="280.0" y="75" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="324.1666666666667" y="75" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="368.3333333333333" y="75" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="412.5" y="75" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="456.66666666666663" y="75" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="500.8333333333333" y="75" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="545.0" y="75" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="589.1666666666666" y="75" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="633.3333333333333" y="75" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="677.5" y="75" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="721.6666666666666" y="75" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="765.8333333333333" y="75" width="37.17" height="22" rx="3" fill="#171717"/>
+<text x="968" y="95" font-size="22" fill="#171717" font-weight="700" text-anchor="end">12/12</text>
+<text x="32" y="156" font-size="22" fill="#171717" font-weight="400" text-anchor="start">Previous draft</text>
+<rect x="280.0" y="136" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="324.1666666666667" y="136" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="368.3333333333333" y="136" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="412.5" y="136" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="456.66666666666663" y="136" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="500.8333333333333" y="136" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="545.0" y="136" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="589.1666666666666" y="136" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="633.3333333333333" y="136" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="677.5" y="136" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="721.6666666666666" y="136" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="765.8333333333333" y="136" width="37.17" height="22" rx="3" fill="#171717"/>
+<text x="968" y="156" font-size="22" fill="#171717" font-weight="700" text-anchor="end">12/12</text>
+<text x="32" y="217" font-size="22" fill="#171717" font-weight="400" text-anchor="start">No skill</text>
+<rect x="280.0" y="197" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="324.1666666666667" y="197" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="368.3333333333333" y="197" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="412.5" y="197" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="456.66666666666663" y="197" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="500.8333333333333" y="197" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="545.0" y="197" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="589.1666666666666" y="197" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="633.3333333333333" y="197" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="677.5" y="197" width="37.17" height="22" rx="3" fill="#171717"/>
+<rect x="721.6666666666666" y="197" width="37.17" height="22" rx="3" fill="#e9e9e9"/>
+<rect x="765.8333333333333" y="197" width="37.17" height="22" rx="3" fill="#e9e9e9"/>
+<text x="968" y="217" font-size="22" fill="#171717" font-weight="700" text-anchor="end">10/12</text>
+<path d="M32 244H968" stroke="#dedede"/>
+<text x="32" y="273" font-size="17" fill="#606060" font-weight="400" text-anchor="start">One AI reviewer • earlier drafts • 55-word limit • current edition not evaluated in this pilot</text>
+</g></svg>

@@ -8,6 +8,10 @@ Works with **Codex, Claude, Gemini, Antigravity and OpenCode**. Turn a rough ide
 
 **37.6% less text to describe the kit.** This counts characters in the names and descriptions an app can use to choose a skill. It excludes the instructions and replies. Actual token use and subscription savings are unknown. [Inspect the raw counts](eval/skill-characters.csv) or [reproduce the comparison](eval/instruction-budget.md).
 
+![If a host loads all labels and one selected skill body, the five matching skills require 1.9% to 35.4% fewer characters than in v1.2.0. Creative is new.](docs/images/selected-skill.svg)
+
+This second chart models an app that loads every skill label and only the selected skill's main instructions. It does not include the rest of the conversation, optional references, tool output or generated answers. If just one skill is installed, the comparison can differ. [Exact counts and loading assumptions](eval/instruction-budget.md#count-the-text-directly).
+
 ## Try it in a minute
 
 Open [Research](skills/adhd-research/SKILL.md), copy the instructions below its header into a chat and add this prompt. You can also use an installed skill by name.
@@ -32,6 +36,10 @@ Each ZIP contains plain Markdown and a license. The skills use your existing app
 | [Core](https://raw.githubusercontent.com/Moeraafatz/adhd-kit/main/packages/adhd.zip) | A short handoff with confirmed decisions, open questions and the next action | [adhd](skills/adhd/SKILL.md) |
 
 [Six worked examples](docs/examples.md) · [Browse the source](skills/) · [Verify ZIP checksums](packages/SHA256SUMS)
+
+![Compressed download sizes for each of the six standalone skills, with the combined ZIP approximately 31.1 KiB.](docs/images/downloads.svg)
+
+Creative includes the longer optional production guides. You download these with the skill, but routine requests need not read them. Archive size is not a measure of AI token use.
 
 ## Install
 
@@ -77,6 +85,40 @@ Those are geometric estimates. For a phone, check the actual video crop and focu
 | All instruction bodies, including the new Creative skill | 6,170 → 7,941 characters, up 28.7% if every body loads. | [Method and graphs](eval/instruction-budget.md) |
 | Earlier 12-prompt pilot | One blinded AI reviewer rated 12/12 answers usable for each of two earlier drafts and 10/12 unaided. The current edition has yet to undergo that comparison. | [Prompts, answers and review](eval/standalone-comparison.md) |
 | Packaging and integrity | Automated checks compare every ZIP entry to its source and regenerate the published numbers. | [Tests](tests/test_standalone_skills.py) · [Latest runs](https://github.com/Moeraafatz/adhd-kit/actions) |
+
+### Instruction compression during development
+
+![Compared with the earlier development draft of the same six standalone skills, the total estimated main-instruction tokens fell from 3,136 to 1,988, down 36.6%.](docs/images/skills-draft.svg)
+
+The draft comparison is separate from the v1.2.0 release comparison. It uses a character-based token estimator, not a model tokenizer. Optional guides remain available for complex tasks.
+
+### Answer quality: the earlier blind pilot
+
+![In the earlier blind pilot, both drafts produced 12 of 12 usable answers, compared with 10 of 12 unaided.](docs/images/pilot.svg)
+
+The same model answered the same 12 prompts in all three conditions. One AI reviewer graded the anonymous answers, with a 55-word limit per answer. This is a small historical pilot, not a current benchmark or proof of superior quality. See the [actual answers, scoring and limitations](eval/standalone-comparison.md).
+
+### Optional developer toolkit: offline regression probes
+
+The following measurements cover the separate Python toolkit, not the installed conversational skills. They use deterministic synthetic fixtures; the standalone skills do not require these commands.
+
+![Six synthetic logs shrank from 7,596 to 651 estimated tokens, with all 17 selected lines retained.](docs/images/log-reduction.svg)
+
+![In a 220-estimated-token synthetic repository map fixture, selected dependency hit rate was 100% ranked and 0% alphabetical. The measured static startup estimate was 390 of a 600-token cap.](docs/images/developer-probes.svg)
+
+These tests verify narrow invariants, not real-world task success. [Raw offline chart data](eval/offline-chart-data.json) · [All offline results](eval/results.md) · [Probe implementation](scripts/eval_harness.py)
+
+### Reproduce the figures
+
+Each quantitative chart is regenerated from checked-in inputs or offline tests. [Chart-by-chart evidence and methods](eval/visual-evidence.md) explains the baseline, calculation and limitations of each figure.
+
+```sh
+python3 tools/measure_skills.py
+python3 tools/proof.py --check
+python3 -m unittest discover -s tests -p test_standalone_skills.py
+```
+
+No paid model or API key is needed. These checks validate published artifacts and archive integrity, not live model quality, latency, or actual usage costs.
 
 ## Help improve the kit
 

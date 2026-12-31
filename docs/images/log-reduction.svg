@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="232" viewBox="0 0 1000 232" role="img">
+<title>Optional toolkit · log reduction</title><desc>Six synthetic sample logs: 7596 to 651 estimated tokens; 17 out of 17 hand-picked required lines retained.</desc>
+<rect x="0.5" y="0.5" width="999" height="231" rx="12" fill="#fff" stroke="#dedede"/>
+<g font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#171717">
+<text x="32" y="43" font-size="26" fill="#171717" font-weight="700" text-anchor="start">Optional toolkit · log reduction</text>
+<text x="32" y="95" font-size="22" fill="#171717" font-weight="400" text-anchor="start">Raw logs</text>
+<rect x="235" y="75" width="500.00" height="21" rx="3" fill="#949494"/>
+<text x="968" y="95" font-size="22" fill="#171717" font-weight="400" text-anchor="end">7,596</text>
+<text x="32" y="146" font-size="22" fill="#171717" font-weight="400" text-anchor="start">Reduced logs</text>
+<rect x="235" y="126" width="42.85" height="21" rx="3" fill="#171717"/>
+<text x="968" y="146" font-size="22" fill="#171717" font-weight="700" text-anchor="end">651</text>
+<text x="968" y="177" font-size="22" fill="#171717" font-weight="700" text-anchor="end">91.4% smaller by estimated tokens</text>
+<path d="M32 191H968" stroke="#dedede"/>
+<text x="32" y="218" font-size="19" fill="#606060" font-weight="400" text-anchor="start">17/17 required lines retained across 6 synthetic logs • offline fixture, not usage data</text>
+</g></svg>

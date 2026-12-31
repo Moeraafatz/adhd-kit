@@ -121,7 +121,7 @@ class StandaloneSkills(unittest.TestCase):
     def test_readme_links_and_downloads(self):
         root = SKILLS.parent
         raw = "https://raw.githubusercontent.com/Moeraafatz/adhd-kit/main/"
-        for page in ("README.md", "docs/arabic.md", "docs/examples.md", "docs/developer-tools.md", "eval/instruction-budget.md"):
+        for page in ("README.md", "docs/arabic.md", "docs/examples.md", "docs/developer-tools.md", "eval/instruction-budget.md", "eval/visual-evidence.md"):
             source = root / page
             for href in re.findall(r"\]\(([^)]+)\)", source.read_text(encoding="utf-8")):
                 target = href.removeprefix(raw)
@@ -166,3 +166,16 @@ class StandaloneSkills(unittest.TestCase):
             for value in (f"{focal} mm", f"{width:.2f} m", f"{math.degrees(angle):.1f}°"):
                 self.assertIn(value, lens_chart())
                 self.assertIn(value, doc)
+
+    def test_logo_matches_cover(self):
+        import xml.etree.ElementTree as ET
+
+        images = SKILLS.parent / "docs/images"
+        paths = "{http://www.w3.org/2000/svg}path"
+        mark = ET.parse(images / "logo.svg").getroot()
+        cover = ET.parse(images / "cover.svg").getroot()
+        shapes = [p.attrib for p in mark.iter(paths)]
+        self.assertGreater(len(shapes), 0)
+        for shape in shapes:
+            self.assertIn(shape, [p.attrib for p in cover.iter(paths)])
+        self.assertEqual({shape["stroke"] for shape in shapes}, {"#171717", "#c51e2b"})
